@@ -35,7 +35,7 @@ async function fixture() {
 test('AJ-2A checkout isolates payments, delivery and installer access from Organizer', async () => {
   const { db, env } = await fixture();
   db.exec(readFileSync(new URL('../db/aj2a.sql', import.meta.url), 'utf8'));
-  const installer = 'AJ-2A-0.7.6-Licenciado-x64.exe';
+  const installer = 'AJ-2A-0.7.6-Windows-x64.exe';
   env.ORGANIZER_INSTALLERS = {
     async head(name) { assert.equal(name, installer); return { size: 2013160 }; },
     async get(name) { assert.equal(name, installer); return { body: 'aj2a-installer-fixture' }; },
@@ -61,7 +61,7 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
   };
   try {
     assert.equal((await aj2aCheckout(context(request('?checkout', 'POST', { name: 'Cliente', email: 'buyer@example.com' })))).status, 503);
-    env.AJ2A_SALES_ENABLED = 'true';
+    env.AJ2A_SALES_RELEASE = '0.7.6-windows';
     const algorithm = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
     const signingPair = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
     env.ORGANIZER_SIGNING_KEY = JSON.stringify(await crypto.subtle.exportKey('jwk', signingPair.privateKey));

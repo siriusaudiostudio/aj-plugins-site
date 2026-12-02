@@ -1,35 +1,21 @@
 # AJ-2A no site
 
-## Estado em 02/12/2026
+## Lançamento de 2 de dezembro de 2026
 
-Página `/produtos/aj-2a/`, catálogo e apresentação preparados para AJ-2A 0.7.6 com preço Black Friday de R$ 9,90 e preço regular previsto de R$ 69,90 em pagamento único. A apresentação pública não usa o rótulo “privado de avaliação”. A disponibilidade informa vendas em preparação.
+AJ-2A 0.7.6 para Windows x64 com AVX2. Oferta Black Friday de R$ 9,90 em pagamento único com licença vitalícia para até dois computadores. O desenvolvedor aprovou o som da edição comercial com modelos de válvula independentes e declarou usar JUCE 9 Starter dentro do limite aplicável.
 
-O instalador original permanece em `D:/AJ Plugins/ENTREGA-AJ-2A/AJ-2A-0.7.6-Setup.exe`, com 2.013.160 bytes e SHA-256 `626b3d5e00a6626d84d70be1446a36d43db29afa6973d492a05868d2f4d5aa6b`.
+O arquivo aprovado para entrega é `AJ-2A-0.7.6-Windows-x64.exe`, de 2.024.974 bytes. SHA-256 `3fbcf696d64aa98e6443e3716ae2e1dab548ee7371f420929cbcc9d79d4370e9`. A cópia recuperada do R2 foi conferida. O executável de avaliação anterior tem outro nome e outro hash.
 
-## Fluxo preparado
+## Compra e entrega
 
 - `/api/aj2a` reaproveita as rotinas do Organizer para Checkout Pro, webhook assinado, conferência do valor e da conta recebedora, download privado, reenvio de acesso e bloqueio após reembolso.
 - `server/paid-products.js` fixa preço, identificador, instalador e página do produto. O navegador não determina preço ou arquivo entregue.
-- As tabelas `aj2a_*` são isoladas das tabelas `organizer_*` através de um mapeamento fixo de nomes. Aplicar `db/aj2a.sql` no banco vinculado como `ORGANIZER_DB` antes da ativação.
-- O instalador precisa estar no bucket privado vinculado como `ORGANIZER_INSTALLERS`, com nome exato `AJ-2A-0.7.6-Licenciado-x64.exe`. Conferir os bytes e o hash após o upload.
+- As tabelas `aj2a_*` são isoladas das tabelas `organizer_*` através de um mapeamento fixo de nomes. Usar o esquema `db/aj2a.sql` no banco vinculado como `ORGANIZER_DB`.
+- O instalador precisa estar no bucket privado vinculado como `ORGANIZER_INSTALLERS`, com nome exato `AJ-2A-0.7.6-Windows-x64.exe`. Conferir os bytes e o hash após o upload.
 - A credencial e o segredo do Mercado Pago já utilizados pelo serviço são reutilizados. Cada preferência informa `/api/aj2a?webhook` como URL de notificação.
-- O candidato licenciado usa o protocolo RSA-SHA256 do Organizer com identificador de produto e cadastro de máquinas próprios. O e-mail entrega um código de ativação e recuperação. O VST3 valida localmente a assinatura, o produto e a identificação do Windows. Cada pedido permite até dois computadores. O pacote de avaliação original não serve para esse fluxo.
-- `AJ2A_SALES_ENABLED=true` ativa o servidor. `VITE_AJ2A_SALES_ENABLED=true` ativa o formulário na compilação. Os dois ficam desativados até resolver os itens de lançamento abaixo.
-- Preservar `VITE_ORGANIZER_CHECKOUT=true` ao compilar a produção.
-
-## Pendências concretas de distribuição
-
-1. O código selado da 0.7.6 ainda incorpora o modelo Munro V2 em `source/src/dsp/Circuit.cpp`. A fonte original limita o modelo a uso educacional e não lucrativo. É necessário obter uma permissão comercial aplicável ou preparar e validar uma implementação independente com procedência adequada. Retirar uma frase de apresentação não concede essa permissão.
-2. Registrar a modalidade JUCE adotada pelo titular e sua elegibilidade. A EULA JUCE 9 oferece Starter gratuito até o limite aplicável de US$ 20.000, além de outras modalidades. Não se presume que seja necessária uma licença paga. A alternativa AGPL exige atender suas condições de distribuição. Uma decisão em nome do titular sobre adesão ou abertura do código depende dele.
-3. Esclarecer a procedência dos componentes Piazza/Leach/Koren identificados na auditoria que acompanha o instalador. A ausência de uma licença expressa no arquivo consultado não foi transformada em uma declaração de proibição universal das equações.
-4. Atualizar os avisos e o LEIA-ME do pacote quando a situação de distribuição estiver efetivamente resolvida. Uma reconstrução do instalador exige novo checksum, preservando o original e conferindo o hash do módulo VST3.
-5. Aplicar a migração, enviar o instalador autorizado ao R2 e executar a verificação de entrega em homologação e a conferência de produção antes de habilitar as duas flags.
-
-Fontes consultadas em 02/12/2026
-
-- Modelo original Munro, incluindo o aviso de uso em seu cabeçalho — https://www.duncanamps.com/spice/valves/dm6v6.inc
-- JUCE 9 EULA, em especial os itens 1.2, 1.2.1 e 1.9 — https://juce.com/legal/juce-9-licence/
-- Auditoria do pacote selado — `D:/AJ Plugins/AJ-2A/reference/releases/0.7.6-AJ-2A/installer-source/notices/00-fase-6-LICENCAS.md`
+- O plugin usa o protocolo RSA-SHA256 do Organizer com identificador de produto e cadastro de máquinas próprios. O e-mail entrega um código de ativação e recuperação. O VST3 valida localmente a assinatura, o produto e a identificação do Windows. Cada pedido permite até dois computadores. O pacote de avaliação original não serve para esse fluxo.
+- Configure `AJ2A_SALES_RELEASE=0.7.6-windows` somente no ambiente a habilitar. A preferência usa a configuração do servidor. O formulário é habilitado por padrão na compilação de produção e aceita a opção explícita `VITE_AJ2A_SALES_ENABLED=false` para ocultá-lo.
+- Preserve `VITE_ORGANIZER_CHECKOUT=true` na compilação de produção.
 
 ## Capturas e gráficos
 

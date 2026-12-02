@@ -55,7 +55,7 @@ export function Aj2aProduct() {
       <h2 id="aj2a-measurements">Do desenvolvimento para os gráficos</h2>
       <p>Explore as curvas medidas de ataque, recuperação e conteúdo harmônico. Selecione um gráfico para ler as condições do ensaio e amplie para conferir os detalhes.</p>
       <ScreenshotGallery screenshots={aj2a.measurements} productName="AJ-2A — medições do desenvolvimento" caption="Medições documentadas do desenvolvimento"/>
-      <p>Os resultados descrevem os sinais e ajustes desses ensaios. As curvas variam com o material e a redução aplicada. A versão 0.7.6 preservou o áudio da 0.7.5 nos três renders de regressão registrados, com senoide e voz mono/estéreo.</p>
+      <p>Os gráficos documentam as versões indicadas em cada ensaio. Na edição comercial 0.7.6, com um tom de 1 kHz a 48 kHz e Peak Reduction em 50, a redução atingiu 90% em 118 ms no modo Compress. Ao baixar o sinal de −18 para −42 dBFS, a recuperação de 90% levou 1,39 s.</p>
     </section>
     <section className="organizer-offer" aria-labelledby="aj2a-offer">
       <div><h2 id="aj2a-offer">Leve o AJ-2A para sua sessão</h2><p>Pagamento único · Instalador para Windows x64 · Formato VST3</p></div>
@@ -63,8 +63,8 @@ export function Aj2aProduct() {
     </section>
     <div className="info-grid">
       <section className="card" aria-labelledby="aj2a-install"><h2 id="aj2a-install">Instalação e requisitos</h2>
-        <ul className="features">{['Windows x64 e processador com AVX2.', 'DAW compatível com VST3. Validação registrada no REAPER em Windows 11.', 'Feche a DAW, execute o instalador e autorize a instalação na pasta VST3 do Windows.', 'No REAPER, abra a lista de efeitos e procure AJ-2A em VST3.'].map(text => <li key={text}><Check size={16}/>{text}</li>)}</ul>
-        <p>Versão {aj2a.version}. O instalador inclui o plugin e funciona offline. O executável está sem assinatura digital. Consulte o suporte se precisar de ajuda.</p>
+        <ul className="features">{['Windows x64 e processador com AVX2.', 'DAW compatível com VST3, como o REAPER.', 'Feche a DAW e execute o instalador. Ao reabrir a sessão, procure AJ-2A na lista de efeitos VST3.', 'Clique em Ativar AJ-2A, cole o código da compra e reabra a janela do plugin.'].map(text => <li key={text}><Check size={16}/>{text}</li>)}</ul>
+        <p>Versão {aj2a.version}. A ativação por código requer internet uma vez em cada computador. Depois, você pode usar o plugin offline. O instalador está sem assinatura digital.</p>
         <a className="text-link" href="/suporte/">Falar com o suporte <ArrowRight size={16}/></a>
       </section>
       <section className="card" id="licenca" aria-labelledby="aj2a-purchase"><h2 id="aj2a-purchase">Seu AJ-2A</h2>

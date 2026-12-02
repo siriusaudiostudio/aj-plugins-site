@@ -5,7 +5,7 @@ export const aj2a = {
   requirements: 'Windows 64 bits · CPU com AVX2 · DAW compatível com VST3',
   checkout: {
     name: 'AJ-2A', api: '/api/aj2a', storageKey: 'aj-2a-order',
-    installer: 'AJ-2A-0.7.6-Licenciado-x64.exe', activation: true, price: 'R$ 9,90',
+    installer: 'AJ-2A-0.7.6-Windows-x64.exe', activation: true, price: 'R$ 9,90',
   },
   screenshots: [
     { name: 'painel', width: 931, height: 296, title: 'Tudo à mão', description: 'Gain, Peak Reduction e a leitura de redução de ganho na interface da versão 0.7.6.', alt: 'Interface do AJ-2A 0.7.6 com os controles Gain e Peak Reduction e medidor VU em GR.' },
@@ -28,4 +28,4 @@ export const aj2a = {
   })),
 };
 
-export const aj2aSalesEnabled = import.meta.env.VITE_AJ2A_SALES_ENABLED === 'true';
+export const aj2aSalesEnabled = (import.meta.env.VITE_AJ2A_SALES_ENABLED ?? String(import.meta.env.PROD)) === 'true';
