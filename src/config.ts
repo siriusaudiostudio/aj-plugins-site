@@ -17,6 +17,11 @@ export const release = {
   manual: 'https://github.com/siriusaudiostudio/aj-plugin-browser/releases/download/v0.8.4/LEIA-ME.md',
 };
 
+export const macOSBeta = {
+  download: 'https://github.com/siriusaudiostudio/aj-plugin-browser/releases/download/v0.8.4-macos-beta.1/AJ_Plugin_Browser_0.8.4_RC3_macOS_Beta.zip',
+  manual: 'https://github.com/siriusaudiostudio/aj-plugin-browser/releases/download/v0.8.4-macos-beta.1/LEIA-ME-macOS-Beta.txt',
+};
+
 export const commerce = {
   priceBRL: 19.90 as number | null,
   checkoutUrl: '',

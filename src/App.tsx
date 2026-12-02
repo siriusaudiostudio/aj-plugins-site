@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Check, ChevronDown, CircleHelp, Menu, Play, X } from 'lucide-react';
 import { WindowsIcon } from './WindowsIcon';
 import { OrganizerPrice } from './OrganizerPrice';
-import { commerce, faq, organizerPrice, organizerScreenshots, products, release, site } from './config';
+import { commerce, faq, macOSBeta, organizerPrice, organizerScreenshots, products, release, site } from './config';
 import { Feedback, Moderation } from './Feedback';
 import { ScreenshotGallery } from './ScreenshotGallery';
 
@@ -97,8 +97,14 @@ function Header({ path }: { path: string }) {
 }
 
 function Download({ state }: { state: ReleaseState }) {
-  return state.url ? <a className="button primary" href={state.url}><WindowsIcon/> Download para Windows</a> :
-    <span className="button unavailable" role="status"><WindowsIcon/>{state.loading ? 'Consultando versões…' : 'Download em breve'}</span>;
+  return <div className="download-options">
+    <div className="download-buttons">
+      {state.url ? <a className="button primary" href={state.url}><WindowsIcon/> Download para Windows</a> :
+        <span className="button unavailable" role="status"><WindowsIcon/>{state.loading ? 'Consultando versões…' : 'Download em breve'}</span>}
+      <a className="button secondary" href={macOSBeta.download}>Download para macOS <span className="beta-badge">Beta</span></a>
+    </div>
+    <p className="download-beta-note">macOS Beta para Intel e Apple Silicon. Requer REAPER 7. Validação em Mac real pendente. Captura e importação de capas indisponíveis. <a className="text-link" href={macOSBeta.manual}>Como instalar no Mac</a></p>
+  </div>;
 }
 
 function Intro({ label, title, description }: { label: string; title: string; description: string }) {
@@ -128,7 +134,7 @@ function Catalog({ state, home = false }: { state: ReleaseState; home?: boolean 
       <div className="cards">{products.map(product => <article key={product.slug} className="card">
         <div className="card-top"><span className="product-icon"><product.icon size={23}/></span><span className={'badge ' + (product === browser ? 'free' : '')}>{product !== browser && organizerCheckout ? 'Disponível' : product.status}</span></div>
         <h3>{product.name}</h3><p>{product.description}</p>
-        <p className="muted">Instalador para Windows 64 bits</p>
+        <p className="muted">{product === browser ? 'Windows x64 e macOS Beta' : 'Instalador para Windows 64 bits'}</p>
         {product === browser ? <><p className="card-highlight">{browser.highlight}</p><ScreenshotGallery variant="cover"/></> :
           <><ul className="features">{commerce.model.map(item => <li key={item}><Check size={15}/>{item}</li>)}</ul><ScreenshotGallery variant="cover" screenshots={organizerScreenshots} productName={product.name} captureVersion={organizerCaptureVersion}/></>}
         {product.slug === 'organizador-pro' && organizerCheckout && <OrganizerPrice/>}
@@ -180,7 +186,6 @@ function Product({ product, state }: { product: CatalogProduct; state: ReleaseSt
         {isBrowser && state.downloads !== null && <p className="muted">
           {state.downloads.toLocaleString('pt-BR')} {state.downloads === 1 ? 'download' : 'downloads'} do instalador desta versão no GitHub
         </p>}
-        {isBrowser && release.platform && <p className="muted">Instalador gratuito para Windows 64 bits.</p>}
         {product.slug === 'organizador-pro' && <p className="muted">Versão {product.version} · {product.requirements}</p>}
       </div>
     </section>
