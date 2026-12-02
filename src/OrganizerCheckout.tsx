@@ -3,10 +3,15 @@ import type { FormEvent } from 'react';
 import { OrganizerPrice } from './OrganizerPrice';
 import { WindowsIcon } from './WindowsIcon';
 
-const api = '/api/organizer';
-const storageKey = 'aj-organizer-order';
+type CheckoutProduct = { name: string; api: string; storageKey: string; installer: string; activation: boolean; price?: string };
+const organizer: CheckoutProduct = {
+  name: 'AJ VS Organizer Pro', api: '/api/organizer', storageKey: 'aj-organizer-order',
+  installer: 'AJ-Organizer-Pro-Setup-0.2.80-x64.exe', activation: true,
+};
 
-export function OrganizerCheckout() {
+export function OrganizerCheckout({ product = organizer }: { product?: CheckoutProduct }) {
+  const { api, storageKey } = product;
+  const accessLabel = product.activation ? 'Código de ativação' : 'Código de acesso';
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [approved, setApproved] = useState(false);
@@ -27,10 +32,10 @@ export function OrganizerCheckout() {
   }
 
   function saveAccess() {
-    const text = `AJ VS Organizer Pro — acesso privado\nPedido: ${orderId}\nCódigo de ativação: ${token}\nLink: ${window.location.origin + window.location.pathname}#pedido=${token}\nLicença vitalícia para até dois computadores. Não compartilhe este arquivo.\n`;
+    const text = `${product.name} — acesso privado\nPedido: ${orderId}\n${accessLabel}: ${token}\nLink: ${window.location.origin + window.location.pathname}#pedido=${token}\n${product.activation ? 'Licença vitalícia para até dois computadores.' : 'Guarde este acesso para baixar o instalador novamente.'} Não compartilhe este arquivo.\n`;
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
     const link = document.createElement('a');
-    link.href = url; link.download = 'AJ-VS-Organizer-Pro-meu-acesso.txt'; link.click();
+    link.href = url; link.download = product.name.replaceAll(' ', '-') + '-meu-acesso.txt'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -41,7 +46,7 @@ export function OrganizerCheckout() {
       history.replaceState(null, '', window.location.pathname + '#licenca');
     }
     setToken(sessionStorage.getItem(storageKey) ?? '');
-  }, []);
+  }, [storageKey]);
 
   useEffect(() => {
     if (!token) return;
@@ -55,7 +60,7 @@ export function OrganizerCheckout() {
         setApproved(true);
       }).catch(() => { /* The customer can retry using Verificar pagamento. */ });
     return () => controller.abort();
-  }, [token]);
+  }, [token, api]);
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,7 +100,7 @@ export function OrganizerCheckout() {
         const url = URL.createObjectURL(await response.blob());
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'AJ-Organizer-Pro-Setup-0.2.80-x64.exe';
+        link.download = product.installer;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
@@ -107,7 +112,7 @@ export function OrganizerCheckout() {
   }
 
   return <>
-    <OrganizerPrice/>
+    <OrganizerPrice price={product.price} promotional={product.activation}/>
     {token ? <>
       <button className="button primary" disabled={busy} onClick={() => void check(approved)}>
         {approved && <WindowsIcon/>}
@@ -115,11 +120,11 @@ export function OrganizerCheckout() {
       </button>
       {approved && <>
         <p role="status">{emailStatus}</p>
-        <label>Código de ativação <input readOnly value={token}/></label>
+        <label>{accessLabel} <input readOnly value={token}/></label>
         <label>Link privado do pedido <input readOnly value={window.location.origin + window.location.pathname + '#pedido=' + token}/></label>
         <button className="button secondary" onClick={saveAccess}>Salvar meu acesso</button>
         <button className="button secondary" disabled={busy} onClick={() => void check()}>Atualizar situação do e-mail</button>
-        <p>Guarde o arquivo de acesso em um local privado. Ele permite recuperar seu download e ativar a mesma licença em até dois computadores.</p>
+        <p>Guarde o arquivo de acesso em um local privado. {product.activation ? 'Ele permite recuperar seu download e ativar a mesma licença em até dois computadores.' : 'Ele permite recuperar o download do ' + product.name + '.'}</p>
       </>}
       <button className="button secondary" disabled={busy} onClick={() => {
         sessionStorage.removeItem(storageKey);
@@ -139,7 +144,7 @@ export function OrganizerCheckout() {
         event.preventDefault();
         const code = String(new FormData(event.currentTarget).get('accessCode') ?? '').trim().toLowerCase();
         if (!/^[a-f0-9]{64}$/.test(code)) {
-          setNotice('Confira o código de ativação informado no e-mail.');
+          setNotice('Confira o código informado no e-mail.');
           return;
         }
         sessionStorage.setItem(storageKey, code);
@@ -151,7 +156,7 @@ export function OrganizerCheckout() {
         <label>Código recebido por e-mail<input name="accessCode" required autoComplete="off" spellCheck={false}/></label>
         <button className="button secondary" disabled={busy}>Acessar com código</button>
       </form>
-      <p>Use o mesmo e-mail informado na compra. O reenvio mantém sua licença e os computadores já ativados.</p>
+      <p>Use o mesmo e-mail informado na compra. {product.activation ? 'O reenvio mantém sua licença e os computadores já ativados.' : 'O reenvio mantém o acesso ao mesmo pedido.'}</p>
       <form className="feedback-form" onSubmit={recover}>
         <label>E-mail da compra<input name="recoveryEmail" type="email" required maxLength={254} autoComplete="email"/></label>
         <button className="button secondary" disabled={busy}>Reenviar acesso por e-mail</button>

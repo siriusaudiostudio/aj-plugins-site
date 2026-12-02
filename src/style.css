@@ -15,6 +15,15 @@ h2{font-size:clamp(1.55rem,3vw,2.5rem)}
 h3{font-size:1.6rem}
 p{color:var(--muted);line-height:1.7}
 :focus-visible{outline:2px solid var(--gold);outline-offset:5px}
+.aj2a-intro{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:32px;align-items:center;margin:32px 0 48px}
+.aj2a-intro h2{font-size:clamp(1.6rem,3vw,2.6rem);margin-top:20px}
+.aj2a-intro .intro p{margin-block:20px}
+.aj2a-platform{display:flex;align-items:center;gap:10px;font-size:.85rem}
+.aj2a-card .screenshot-gallery{margin-block:18px}
+.aj2a-product .workflow>.screenshot-gallery{margin-block:24px}
+.aj2a-product .workflow>p{max-width:84ch}
+.aj2a-product .info-grid .card p{margin-block:16px}
+@media(max-width:800px){.aj2a-intro{grid-template-columns:1fr;gap:24px}.aj2a-platform{align-items:flex-start}}
 .wrap{width:min(1280px,calc(100% - 112px));margin-inline:auto}
 .skip{position:fixed;top:10px;left:10px;transform:translateY(-180%);z-index:10;padding:12px;background:var(--gold);color:#0b0d10;border-radius:6px}
 .skip:focus{transform:none}

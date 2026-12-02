@@ -1,9 +1,8 @@
 import { deliverOrder, emailEnabled } from '../../server/organizer-email.js';
 import { recoverOrder, deliveryStatus } from '../../server/organizer-recovery.js';
+import { paidProduct } from '../../server/paid-products.js';
 
 const encoder = new TextEncoder();
-const product = 'AJ-Organizer-Pro';
-const installer = 'AJ-Organizer-Pro-Setup-0.2.80-x64.exe';
 const headers = { 'Cache-Control': 'no-store' };
 const json = (status, body) => Response.json(body, { status, headers });
 const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -11,6 +10,7 @@ const base64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const tokenHash = async token => hex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
 
 async function createOrder(request, url, env) {
+  const product = paidProduct(env);
   if (request.headers.get('Origin') !== url.origin) return json(403, { error: 'Origem inválida.' });
   const body = await request.json().catch(() => null);
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
@@ -20,16 +20,18 @@ async function createOrder(request, url, env) {
   }
   const id = crypto.randomUUID();
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-  const returnUrl = url.origin + '/produtos/organizador-pro/#licenca';
+  const returnUrl = url.origin + '/produtos/' + product.slug + '/#licenca';
+  const file = await env.ORGANIZER_INSTALLERS.head?.(product.installer);
+  if (file === null) return json(503, { error: 'Instalador temporariamente indisponível.' });
   const response = await fetch('https://api.mercadopago.com/checkout/preferences', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + env.MP_ACCESS_TOKEN, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       external_reference: id,
-      items: [{ id: product, title: 'AJ VS Organizer Pro — licença vitalícia', quantity: 1, currency_id: 'BRL', unit_price: 19.90 }],
+      items: [{ id: product.id, title: product.name + ' — licença vitalícia', quantity: 1, currency_id: 'BRL', unit_price: product.price }],
       payer: { name, email },
       back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },
-      notification_url: url.origin + '/api/organizer?webhook',
+      notification_url: url.origin + product.api + '?webhook',
       payment_methods: { installments: 1, excluded_payment_types: ['ticket', 'atm', 'prepaid_card', 'digital_currency', 'consumer_credits'].map(id => ({ id })) },
     }),
   });
@@ -50,6 +52,7 @@ async function createOrder(request, url, env) {
 }
 
 async function approve(request, url, env) {
+  const product = paidProduct(env);
   const id = url.searchParams.get('data.id');
   const requestId = request.headers.get('x-request-id');
   const signature = new URLSearchParams((request.headers.get('x-signature') ?? '').replaceAll(',', '&'));
@@ -70,7 +73,7 @@ async function approve(request, url, env) {
   const payment = await upstream.json();
   if (String(payment.id) !== id || String(payment.collector_id) !== env.MP_COLLECTOR_ID ||
       payment.live_mode !== (env.MP_LIVE_MODE === 'true') ||
-      !(payment.payment_method_id === 'pix' || payment.payment_type_id === 'account_money' || (['credit_card', 'debit_card'].includes(payment.payment_type_id) && payment.installments === 1)) || payment.currency_id !== 'BRL' || payment.transaction_amount !== 19.90 ||
+      !(payment.payment_method_id === 'pix' || payment.payment_type_id === 'account_money' || (['credit_card', 'debit_card'].includes(payment.payment_type_id) && payment.installments === 1)) || payment.currency_id !== 'BRL' || payment.transaction_amount !== product.price ||
       typeof payment.external_reference !== 'string') {
     return json(200, { accepted: false });
   }
@@ -93,7 +96,8 @@ async function approve(request, url, env) {
 }
 
 export async function onRequest({ request, env, waitUntil }) {
-  if (!env.ORGANIZER_DB || !env.ORGANIZER_INSTALLERS || !env.ORGANIZER_SIGNING_KEY ||
+  const product = paidProduct(env);
+  if (!env.ORGANIZER_DB || !env.ORGANIZER_INSTALLERS || (product.activation && !env.ORGANIZER_SIGNING_KEY) ||
       !env.MP_WEBHOOK_SECRET || !env.MP_ACCESS_TOKEN || !env.MP_COLLECTOR_ID) {
     return json(503, { error: 'Serviço indisponível.' });
   }
@@ -128,7 +132,7 @@ export async function onRequest({ request, env, waitUntil }) {
     emailStatus: await deliveryStatus(env, order.id) });
 
   if (request.method === 'GET') {
-    const file = await env.ORGANIZER_INSTALLERS.get(installer);
+    const file = await env.ORGANIZER_INSTALLERS.get(product.installer);
     if (!file) return json(503, { error: 'Instalador indisponível.' });
     const track = Promise.resolve().then(() => env.ORGANIZER_DB.prepare(
       "INSERT INTO organizer_metric_events VALUES ('download', ?, ?)",
@@ -138,9 +142,10 @@ export async function onRequest({ request, env, waitUntil }) {
     if (waitUntil) waitUntil(track);
     else await track;
     return new Response(file.body, { headers: { ...headers, 'Content-Type': 'application/octet-stream',
-      'Content-Disposition': `attachment; filename="${installer}"` } });
+      'Content-Disposition': `attachment; filename="${product.installer}"` } });
   }
   if (request.method !== 'POST') return json(405, { error: 'Método inválido.' });
+  if (!product.activation) return json(405, { error: 'Este produto utiliza o instalador liberado no pedido.' });
   const machine = (await request.json().catch(() => null))?.machine;
   if (typeof machine !== 'string' || !/^[a-f0-9]{64}$/.test(machine)) return json(400, { error: 'Computador inválido.' });
   const { meta } = await env.ORGANIZER_DB.prepare(
@@ -150,7 +155,7 @@ export async function onRequest({ request, env, waitUntil }) {
 
   const key = await crypto.subtle.importKey('jwk', JSON.parse(env.ORGANIZER_SIGNING_KEY),
     { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
-  const payload = encoder.encode(['AJLICENSE1', product, order.id, 'permanent', machine,
+  const payload = encoder.encode(['AJLICENSE1', product.id, order.id, 'permanent', machine,
     base64(encoder.encode(order.buyer_name)), base64(encoder.encode(order.buyer_email)), new Date().toISOString(), ''].join('\n'));
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, payload);
   return new Response(`AJSIGNED1\n${base64(payload)}\n${base64(signature)}\n`, {

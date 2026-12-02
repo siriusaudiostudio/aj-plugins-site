@@ -9,11 +9,13 @@ export function ScreenshotGallery({
   screenshots = browser.screenshots,
   productName = browser.name,
   captureVersion = browser.captureVersion,
+  caption,
 }: {
   variant?: 'full' | 'compact' | 'cover';
   screenshots?: typeof browser.screenshots;
   productName?: string;
   captureVersion?: string;
+  caption?: string;
 }) {
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -55,7 +57,7 @@ export function ScreenshotGallery({
         <img key={shot.display} className="product-image" src={shot.display} alt={shot.alt} width={shot.width} height={shot.height}
           loading={variant === 'cover' ? 'lazy' : 'eager'} decoding="async"/>
         <span className="preview-caption">
-          <span>Captura da versão {captureVersion}</span>
+          <span>{caption ?? 'Captura da versão ' + captureVersion}</span>
           <span><Maximize2 size={15}/> Ampliar</span>
         </span>
       </a>
@@ -81,7 +83,7 @@ export function ScreenshotGallery({
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <div className="dialog-content">
         <div className="dialog-toolbar">
-          <div><strong id={titleId}>{shot.title}</strong><small aria-live="polite">{index + 1} / {slides.length} · Captura da versão {captureVersion}</small></div>
+          <div><strong id={titleId}>{shot.title}</strong><small aria-live="polite">{index + 1} / {slides.length} · {caption ?? 'Captura da versão ' + captureVersion}</small></div>
           <div className="gallery-arrows">
             {slides.length > 1 && arrows()}
             <button type="button" className="gallery-button" aria-label="Fechar captura ampliada" ref={closeButton} onClick={() => dialog.current?.close()}><X size={20}/></button>

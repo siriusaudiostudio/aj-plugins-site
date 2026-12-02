@@ -6,6 +6,7 @@ import { deliverOrder, deliveryMessage } from '../server/organizer-email.js';
 import { onRequest } from '../functions/api/organizer.js';
 import { onRequest as manageOrders } from '../functions/api/organizer-orders.js';
 import { deliveryStatus } from '../server/organizer-recovery.js';
+import { onRequest as aj2aCheckout } from '../functions/api/aj2a.js';
 
 const orderId = '11111111-1111-4111-8111-111111111111';
 const originalToken = 'a'.repeat(64);
@@ -30,6 +31,76 @@ async function fixture() {
   };
   return { db, env };
 }
+
+test('AJ-2A checkout isolates payments, delivery and installer access from Organizer', async () => {
+  const { db, env } = await fixture();
+  db.exec(readFileSync(new URL('../db/aj2a.sql', import.meta.url), 'utf8'));
+  const installer = 'AJ-2A-0.7.6-Setup.exe';
+  env.ORGANIZER_INSTALLERS = {
+    async head(name) { assert.equal(name, installer); return { size: 2013160 }; },
+    async get(name) { assert.equal(name, installer); return { body: 'aj2a-installer-fixture' }; },
+  };
+  const request = (query = '', method = 'GET', body, token) => new Request('https://example.com/api/aj2a' + query, {
+    method, headers: { Origin: 'https://example.com', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const context = request => ({ env, request, waitUntil: promise => work.push(promise) });
+  const priorFetch = globalThis.fetch;
+  const work = [], emails = [];
+  let preference, payment;
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith('/checkout/preferences')) {
+      preference = JSON.parse(options.body);
+      return Response.json({ sandbox_init_point: 'https://sandbox.mercadopago.com.br/test-aj2a' });
+    }
+    if (url.includes('/v1/payments/')) return Response.json(payment);
+    if (url.includes('/statistics/events')) return Response.json({ events: [{ event: 'delivered' }] });
+    assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+    emails.push(JSON.parse(options.body));
+    return Response.json({ messageId: 'aj2a-email' }, { status: 201 });
+  };
+  try {
+    assert.equal((await aj2aCheckout(context(request('?checkout', 'POST', { name: 'Cliente', email: 'buyer@example.com' })))).status, 503);
+    env.AJ2A_SALES_ENABLED = 'true';
+    const created = await aj2aCheckout(context(request('?checkout', 'POST', { name: 'Cliente', email: 'buyer@example.com' })));
+    assert.equal(created.status, 201);
+    const { token } = await created.json();
+    assert.equal(preference.items[0].unit_price, 9.9);
+    assert.equal(preference.items[0].id, 'AJ-2A');
+    assert.equal(preference.notification_url, 'https://example.com/api/aj2a?webhook');
+    assert.equal(preference.back_urls.success, 'https://example.com/produtos/aj-2a/#licenca');
+    assert.equal((await aj2aCheckout(context(request('', 'GET', null, originalToken)))).status, 403);
+    assert.equal((await aj2aCheckout(context(request('', 'GET', null, token)))).status, 403);
+    payment = { id: 456, collector_id: 7, live_mode: false, payment_method_id: 'pix', payment_type_id: 'bank_transfer',
+      currency_id: 'BRL', transaction_amount: 9.9, external_reference: preference.external_reference, status: 'pending' };
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const digest = Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('id:456;request-id:test;ts:123;'))).toString('hex');
+    const webhook = () => new Request('https://example.com/api/aj2a?webhook&data.id=456', {
+      method: 'POST', headers: { 'x-request-id': 'test', 'x-signature': 'ts=123,v1=' + digest },
+    });
+    assert.equal((await aj2aCheckout(context(webhook()))).status, 200);
+    assert.equal(emails.length, 0);
+    payment.status = 'approved'; payment.transaction_amount = 19.9;
+    assert.equal((await (await aj2aCheckout(context(webhook()))).json()).accepted, false);
+    payment.transaction_amount = 9.9;
+    assert.equal((await (await aj2aCheckout(context(webhook()))).json()).accepted, true);
+    assert.equal(emails.length, 1);
+    assert.ok(emails[0].textContent.includes('/produtos/aj-2a/#pedido='));
+    assert.ok(emails[0].textContent.includes('Código de acesso:'));
+    assert.ok(!emails[0].textContent.includes('Ativar com código'));
+    const download = await aj2aCheckout(context(request('', 'GET', null, token)));
+    assert.equal(await download.text(), 'aj2a-installer-fixture');
+    assert.ok(download.headers.get('Content-Disposition').includes(installer));
+    await Promise.all(work);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM aj2a_metric_events WHERE kind = ?').get('download').n, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM organizer_orders').get().n, 1);
+    assert.equal((await onRequest({ env, request: new Request('https://example.com/api/organizer?status', { headers: { Authorization: 'Bearer ' + token } }) })).status, 403);
+    assert.equal((await aj2aCheckout(context(request('', 'POST', { machine: 'f'.repeat(64) }, token)))).status, 405);
+    payment.status = 'refunded';
+    assert.equal((await aj2aCheckout(context(webhook()))).status, 200);
+    assert.equal((await aj2aCheckout(context(request('', 'GET', null, token)))).status, 403);
+  } finally { globalThis.fetch = priorFetch; db.close(); }
+});
 
 test('paid delivery, encrypted credential, retries and access controls', async () => {
   const { db, env } = await fixture();

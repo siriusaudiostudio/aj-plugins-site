@@ -1,3 +1,5 @@
+import { organizerProduct, paidProduct } from './paid-products.js';
+
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 const bytes = value => Uint8Array.from(value.match(/../g), byte => parseInt(byte, 16));
@@ -11,19 +13,20 @@ async function encryptionKey(env) {
   return crypto.subtle.importKey('raw', bytes(env.ORGANIZER_DELIVERY_KEY), 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
-export function deliveryMessage(order, token, origin) {
-  const page = origin + '/produtos/organizador-pro/';
+export function deliveryMessage(order, token, origin, product = organizerProduct) {
+  const page = origin + '/produtos/' + product.slug + '/';
   const link = page + '#pedido=' + token;
-  const activation = 'Após instalar, abra o Organizer no REAPER e use Ativar com código. A licença é vitalícia e vale para até dois computadores. O arquivo de licença é gerado para cada computador durante a ativação.';
+  const activation = product.activation ? 'Após instalar, abra o Organizer no REAPER e use Ativar com código. A licença é vitalícia e vale para até dois computadores. O arquivo de licença é gerado para cada computador durante a ativação.' : 'Feche a DAW e execute o instalador para Windows x64. Depois, abra o AJ-2A na lista de efeitos VST3. Requer processador com AVX2. Guarde seu código de acesso para baixar novamente.';
+  const accessLabel = product.activation ? 'Código de ativação' : 'Código de acesso';
   const fallback = 'Se o botão não abrir seu pedido, acesse a página do produto e use Já comprei → Acessar com código.';
-  const text = `Olá, ${order.buyer_name}!\n\nSeu pagamento do AJ VS Organizer Pro foi aprovado.\n\nBaixar AJ VS Organizer Pro ou baixar novamente:\n${link}\n\nNa página privada, selecione Download para Windows.\n\nCódigo de ativação:\n${token}\n\n${activation}\n\n${fallback}\n${page}\n\nGuarde este e-mail. O código e o link são privados.\nPedido: ${order.id}\n\nAJ Plugins`;
-  return { subject: 'AJ VS Organizer Pro — sua licença e download', textContent: text,
+  const text = `Olá, ${order.buyer_name}!\n\nSeu pagamento do ${product.name} foi aprovado.\n\nBaixar ${product.name} ou baixar novamente:\n${link}\n\nNa página privada, selecione Download para Windows.\n\n${accessLabel}:\n${token}\n\n${activation}\n\n${fallback}\n${page}\n\nGuarde este e-mail. O código e o link são privados.\nPedido: ${order.id}\n\nAJ Plugins`;
+  return { subject: product.name + ' — sua licença e download', textContent: text,
     htmlContent: `<!doctype html><html lang="pt-BR"><body><div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.6;padding:24px">
-      <h1>Seu AJ VS Organizer Pro está liberado</h1>
+      <h1>Seu ${escape(product.name)} está liberado</h1>
       <p>Olá, ${escape(order.buyer_name)}! Seu pagamento foi aprovado.</p>
-      <p><a href="${escape(link)}" style="display:inline-block;background:#e9ba56;color:#17130d;padding:12px 20px;border-radius:8px;font-weight:bold">Baixar AJ VS Organizer Pro</a></p>
+      <p><a href="${escape(link)}" style="display:inline-block;background:#e9ba56;color:#17130d;padding:12px 20px;border-radius:8px;font-weight:bold">Baixar ${escape(product.name)}</a></p>
       <p>O botão abre seu pedido privado. Selecione <strong>Download para Windows</strong>. Guarde este e-mail para baixar novamente.</p>
-      <h2>Código de ativação</h2><p style="overflow-wrap:anywhere;word-break:break-all"><code>${escape(token)}</code></p>
+      <h2>${accessLabel}</h2><p style="overflow-wrap:anywhere;word-break:break-all"><code>${escape(token)}</code></p>
       <p>${escape(activation)}</p><p>${escape(fallback)} <a href="${escape(page)}">Abrir página do produto</a>.</p>
       <p>O código e o link são privados.<br>Pedido: ${escape(order.id)}</p>
     </div></body></html>` };
@@ -66,9 +69,9 @@ export async function deliverOrder(env, orderId, { resend = false } = {}) {
         sender: { name: 'AJ Plugins', email: env.ORGANIZER_EMAIL_FROM },
         replyTo: { name: 'AJ Plugins', email: env.ORGANIZER_EMAIL_REPLY_TO || env.ORGANIZER_EMAIL_FROM },
         to: [{ name: order.buyer_name, email: order.buyer_email }],
-        headers: { IdempotencyKey: 'organizer-delivery-' + orderId + (resend ? '-recovery-' + Math.floor(now / 900000) : '') },
+        headers: { IdempotencyKey: paidProduct(env).deliveryPrefix + '-delivery-' + orderId + (resend ? '-recovery-' + Math.floor(now / 900000) : '') },
         tags: ['organizer-delivery'],
-        ...deliveryMessage(order, token, origin.hostname === 'ajplugins.pages.dev' ? 'https://ajplugins.com.br' : origin.origin),
+        ...deliveryMessage(order, token, origin.hostname === 'ajplugins.pages.dev' ? 'https://ajplugins.com.br' : origin.origin, paidProduct(env)),
       }),
     });
     if (!response.ok) throw new Error('provider_http_' + response.status);

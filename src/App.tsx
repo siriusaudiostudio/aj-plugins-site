@@ -6,6 +6,8 @@ import { OrganizerPrice } from './OrganizerPrice';
 import { commerce, faq, macOSBeta, organizerPrice, organizerScreenshots, products, release, site } from './config';
 import { Feedback, Moderation } from './Feedback';
 import { ScreenshotGallery } from './ScreenshotGallery';
+import { Aj2aCard, Aj2aProduct } from './Aj2aProduct';
+import { aj2a } from './aj2a';
 
 const browser = products[0];
 const organizerCaptureVersion = '0.2.80';
@@ -20,7 +22,8 @@ const productPath = (product: CatalogProduct) => '/produtos/' + product.slug + '
 const nav = [['Início', '/'], ['Produtos', '/produtos/'], ['Sobre', '/sobre/'], ['Suporte', '/suporte/']];
 export const pages = [
   { path: '/', title: site.slogan, description: site.description },
-  { path: '/produtos/', title: 'Produtos', description: 'Explore o AJ Plugin Browser e o AJ VS Organizer Pro para REAPER.' },
+  { path: '/produtos/', title: 'Produtos', description: 'Conheça o AJ-2A, o AJ Plugin Browser e o AJ VS Organizer Pro.' },
+  { path: aj2a.path, title: aj2a.name, description: aj2a.description },
   ...products.map(product => ({ path: productPath(product), title: product.name, description: product.description })),
   { path: '/sobre/', title: 'Sobre', description: 'Conheça a AJ Plugins e suas ferramentas para REAPER.' },
   { path: '/suporte/', title: 'Suporte', description: 'Instalação, atualizações, requisitos e ajuda para ferramentas AJ Plugins.' },
@@ -141,7 +144,7 @@ function Catalog({ state, home = false }: { state: ReleaseState; home?: boolean 
         <div className="card-actions">{product === browser && <Download state={state}/>}
         {product.slug === 'organizador-pro' && organizerCheckout && <a className="button primary organizer-buy" href={productPath(product) + '#licenca'}>Comprar por {organizerPrice} <ArrowRight size={16}/></a>}
         <a className={product === browser || organizerCheckout ? 'text-link' : 'button secondary'} href={productPath(product)}>{product.action} <ArrowRight size={16}/></a></div>
-      </article>)}</div>
+      </article>)}<Aj2aCard/></div>
     </div>
   </section>;
 }
@@ -290,7 +293,7 @@ export function App({ path }: { path: string }) {
     <a className="skip" href="#conteudo">Ir para o conteúdo</a><Header path={path}/>
     <main id="conteudo" tabIndex={-1}>
       {path === '/' ? <Home state={state}/> : path === '/produtos/' ? <Catalog state={state}/> :
-        product ? <Product product={product} state={state}/> : path === '/moderacao/' ? <Moderation/> : path === '/suporte/' ? <Support/> :
+        path === aj2a.path ? <Aj2aProduct/> : product ? <Product product={product} state={state}/> : path === '/moderacao/' ? <Moderation/> : path === '/suporte/' ? <Support/> :
         path === '/sobre/' ? <section className="wrap interior"><Intro label="AJ PLUGINS" title="Sobre a AJ Plugins" description="Desenvolvemos scripts e ferramentas para quem produz, edita, mixa e masteriza áudio no REAPER."/>
           <div className="card about"><AudioLines size={30}/><h2>Menos tarefas repetitivas no REAPER</h2><p>O AJ Plugin Browser é dedicado à busca e à organização de plugins. O AJ VS Organizer Pro ajuda a organizar faixas e arquivos de áudio na preparação de sessões de VS.</p><a className="text-link" href="/produtos/">Explorar produtos <ArrowRight size={17}/></a></div>
         </section> : <section className="wrap interior"><Intro label="ERRO 404" title="Página não encontrada" description="O endereço solicitado pode ter mudado ou estar incorreto."/><a className="button primary" href="/"><ArrowLeft size={16}/> Voltar ao início</a></section>}
