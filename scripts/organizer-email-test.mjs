@@ -35,7 +35,7 @@ async function fixture() {
 test('AJ-2A checkout isolates payments, delivery and installer access from Organizer', async () => {
   const { db, env } = await fixture();
   db.exec(readFileSync(new URL('../db/aj2a.sql', import.meta.url), 'utf8'));
-  const installer = 'AJ-2A-0.7.6-Setup.exe';
+  const installer = 'AJ-2A-0.7.6-Licenciado-x64.exe';
   env.ORGANIZER_INSTALLERS = {
     async head(name) { assert.equal(name, installer); return { size: 2013160 }; },
     async get(name) { assert.equal(name, installer); return { body: 'aj2a-installer-fixture' }; },
@@ -62,6 +62,9 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
   try {
     assert.equal((await aj2aCheckout(context(request('?checkout', 'POST', { name: 'Cliente', email: 'buyer@example.com' })))).status, 503);
     env.AJ2A_SALES_ENABLED = 'true';
+    const algorithm = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+    const signingPair = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+    env.ORGANIZER_SIGNING_KEY = JSON.stringify(await crypto.subtle.exportKey('jwk', signingPair.privateKey));
     const created = await aj2aCheckout(context(request('?checkout', 'POST', { name: 'Cliente', email: 'buyer@example.com' })));
     assert.equal(created.status, 201);
     const { token } = await created.json();
@@ -86,8 +89,8 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
     assert.equal((await (await aj2aCheckout(context(webhook()))).json()).accepted, true);
     assert.equal(emails.length, 1);
     assert.ok(emails[0].textContent.includes('/produtos/aj-2a/#pedido='));
-    assert.ok(emails[0].textContent.includes('Código de acesso:'));
-    assert.ok(!emails[0].textContent.includes('Ativar com código'));
+    assert.ok(emails[0].textContent.includes('Código de ativação:'));
+    assert.ok(emails[0].textContent.includes('Ativar AJ-2A'));
     const download = await aj2aCheckout(context(request('', 'GET', null, token)));
     assert.equal(await download.text(), 'aj2a-installer-fixture');
     assert.ok(download.headers.get('Content-Disposition').includes(installer));
@@ -95,7 +98,21 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM aj2a_metric_events WHERE kind = ?').get('download').n, 1);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM organizer_orders').get().n, 1);
     assert.equal((await onRequest({ env, request: new Request('https://example.com/api/organizer?status', { headers: { Authorization: 'Bearer ' + token } }) })).status, 403);
-    assert.equal((await aj2aCheckout(context(request('', 'POST', { machine: 'f'.repeat(64) }, token)))).status, 405);
+    const activate = machine => aj2aCheckout(context(request('', 'POST', { machine }, token)));
+    for (const device of ['1', '2', '1']) {
+      const machine = device.repeat(64);
+      const issued = await activate(machine);
+      assert.equal(issued.status, 200);
+      const [header, payload, signature] = (await issued.text()).trimEnd().split('\n');
+      assert.equal(header, 'AJSIGNED1');
+      const bytes = Buffer.from(payload, 'base64');
+      assert.ok(await crypto.subtle.verify(algorithm, signingPair.publicKey, Buffer.from(signature, 'base64'), bytes));
+      const fields = bytes.toString().split('\n');
+      assert.equal(fields[1], 'AJ-2A');
+      assert.equal(fields[3], 'permanent');
+      assert.equal(fields[4], machine);
+    }
+    assert.equal((await activate('3'.repeat(64))).status, 409);
     payment.status = 'refunded';
     assert.equal((await aj2aCheckout(context(webhook()))).status, 200);
     assert.equal((await aj2aCheckout(context(request('', 'GET', null, token)))).status, 403);

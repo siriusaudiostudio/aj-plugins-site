@@ -16,7 +16,7 @@ async function encryptionKey(env) {
 export function deliveryMessage(order, token, origin, product = organizerProduct) {
   const page = origin + '/produtos/' + product.slug + '/';
   const link = page + '#pedido=' + token;
-  const activation = product.activation ? 'Após instalar, abra o Organizer no REAPER e use Ativar com código. A licença é vitalícia e vale para até dois computadores. O arquivo de licença é gerado para cada computador durante a ativação.' : 'Feche a DAW e execute o instalador para Windows x64. Depois, abra o AJ-2A na lista de efeitos VST3. Requer processador com AVX2. Guarde seu código de acesso para baixar novamente.';
+  const activation = product.activationInstructions ?? (product.activation ? 'Após instalar, abra o Organizer no REAPER e use Ativar com código. A licença é vitalícia e vale para até dois computadores. O arquivo de licença é gerado para cada computador durante a ativação.' : 'Feche a DAW e execute o instalador para Windows x64. Depois, abra o AJ-2A na lista de efeitos VST3. Requer processador com AVX2. Guarde seu código de acesso para baixar novamente.');
   const accessLabel = product.activation ? 'Código de ativação' : 'Código de acesso';
   const fallback = 'Se o botão não abrir seu pedido, acesse a página do produto e use Já comprei → Acessar com código.';
   const text = `Olá, ${order.buyer_name}!\n\nSeu pagamento do ${product.name} foi aprovado.\n\nBaixar ${product.name} ou baixar novamente:\n${link}\n\nNa página privada, selecione Download para Windows.\n\n${accessLabel}:\n${token}\n\n${activation}\n\n${fallback}\n${page}\n\nGuarde este e-mail. O código e o link são privados.\nPedido: ${order.id}\n\nAJ Plugins`;

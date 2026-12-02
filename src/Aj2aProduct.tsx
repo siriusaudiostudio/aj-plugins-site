@@ -15,7 +15,7 @@ export function Aj2aCard() {
     <h3>{aj2a.name}</h3><p>{aj2a.description}</p>
     <p className="muted">Instalador para Windows 64 bits · Requer AVX2</p>
     <ScreenshotGallery variant="cover" screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.version}/>
-    <OrganizerPrice price={aj2a.price} promotional={false}/>
+    <OrganizerPrice price={aj2a.price} offer={aj2a.offer}/>
     <div className="card-actions">
       <a className="button primary organizer-buy" href={aj2a.path + '#licenca'}>{aj2aSalesEnabled ? 'Comprar por ' + aj2a.price : 'Conhecer o AJ-2A'} <ArrowRight size={17}/></a>
       <a className="text-link" href={aj2a.path + '#medicoes'}>Veja as medições <ArrowRight size={16}/></a>
@@ -59,7 +59,7 @@ export function Aj2aProduct() {
     </section>
     <section className="organizer-offer" aria-labelledby="aj2a-offer">
       <div><h2 id="aj2a-offer">Leve o AJ-2A para sua sessão</h2><p>Pagamento único · Instalador para Windows x64 · Formato VST3</p></div>
-      <div className="organizer-offer-action"><OrganizerPrice price={aj2a.price} promotional={false}/><BuyLink/></div>
+      <div className="organizer-offer-action"><OrganizerPrice price={aj2a.price} offer={aj2a.offer}/><BuyLink/></div>
     </section>
     <div className="info-grid">
       <section className="card" aria-labelledby="aj2a-install"><h2 id="aj2a-install">Instalação e requisitos</h2>
@@ -68,7 +68,7 @@ export function Aj2aProduct() {
         <a className="text-link" href="/suporte/">Falar com o suporte <ArrowRight size={16}/></a>
       </section>
       <section className="card" id="licenca" aria-labelledby="aj2a-purchase"><h2 id="aj2a-purchase">Seu AJ-2A</h2>
-        {aj2aSalesEnabled ? <OrganizerCheckout product={aj2a.checkout}/> : <><OrganizerPrice price={aj2a.price} promotional={false}/><p>Vendas em preparação. A compra será por Pix ou cartão, com acesso ao instalador após a aprovação do pagamento.</p></>}
+        {aj2aSalesEnabled ? <OrganizerCheckout product={aj2a.checkout} offer={aj2a.offer}/> : <><OrganizerPrice price={aj2a.price} offer={aj2a.offer}/><p>Vendas em preparação. A compra será por Pix ou cartão, com acesso ao instalador após a aprovação do pagamento.</p></>}
       </section>
     </div>
   </div>;

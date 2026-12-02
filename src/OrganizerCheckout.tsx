@@ -9,7 +9,7 @@ const organizer: CheckoutProduct = {
   installer: 'AJ-Organizer-Pro-Setup-0.2.80-x64.exe', activation: true,
 };
 
-export function OrganizerCheckout({ product = organizer }: { product?: CheckoutProduct }) {
+export function OrganizerCheckout({ product = organizer, offer }: { product?: CheckoutProduct; offer?: { label: string; regularPrice: string } }) {
   const { api, storageKey } = product;
   const accessLabel = product.activation ? 'Código de ativação' : 'Código de acesso';
   const [token, setToken] = useState('');
@@ -112,7 +112,7 @@ export function OrganizerCheckout({ product = organizer }: { product?: CheckoutP
   }
 
   return <>
-    <OrganizerPrice price={product.price} promotional={product.activation}/>
+    <OrganizerPrice price={product.price} promotional={product.activation} offer={offer}/>
     {token ? <>
       <button className="button primary" disabled={busy} onClick={() => void check(approved)}>
         {approved && <WindowsIcon/>}
