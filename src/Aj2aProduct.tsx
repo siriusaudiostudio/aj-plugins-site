@@ -14,7 +14,7 @@ export function Aj2aCard() {
     <div className="card-top"><span className="product-icon"><AudioLines size={23}/></span><span className="badge">VST3 · Windows</span></div>
     <h3>{aj2a.name}</h3><p>{aj2a.description}</p>
     <p className="muted">Instalador para Windows 64 bits · Requer AVX2</p>
-    <ScreenshotGallery variant="cover" screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.version}/>
+    <ScreenshotGallery variant="cover" screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.captureVersion}/>
     <OrganizerPrice price={aj2a.price} offer={aj2a.offer}/>
     <div className="card-actions">
       <a className="button primary organizer-buy" href={aj2a.path + '#licenca'}>{aj2aSalesEnabled ? 'Comprar por ' + aj2a.price : 'Conhecer o AJ-2A'} <ArrowRight size={17}/></a>
@@ -37,7 +37,7 @@ export function Aj2aProduct() {
         <p className="aj2a-platform"><WindowsIcon/>{aj2a.requirements}</p>
         <BuyLink/>
       </div>
-      <ScreenshotGallery variant="compact" screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.version}/>
+      <ScreenshotGallery variant="compact" screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.captureVersion}/>
     </section>
     <section className="workflow" aria-labelledby="aj2a-controls">
       <h2 id="aj2a-controls">Ajuste o som. Acompanhe a resposta.</h2>
@@ -49,7 +49,7 @@ export function Aj2aProduct() {
     </section>
     <section className="workflow" id="interface" aria-labelledby="aj2a-interface">
       <h2 id="aj2a-interface">Conheça a interface</h2>
-      <ScreenshotGallery screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.version}/>
+      <ScreenshotGallery screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.captureVersion}/>
     </section>
     <section className="workflow" id="medicoes" aria-labelledby="aj2a-measurements">
       <h2 id="aj2a-measurements">Do desenvolvimento para os gráficos</h2>
@@ -64,7 +64,7 @@ export function Aj2aProduct() {
     <div className="info-grid">
       <section className="card" aria-labelledby="aj2a-install"><h2 id="aj2a-install">Instalação e requisitos</h2>
         <ul className="features">{['Windows x64 e processador com AVX2.', 'DAW compatível com VST3, como o REAPER.', 'Feche a DAW e execute o instalador. Ao reabrir a sessão, procure AJ-2A na lista de efeitos VST3.', 'Clique em Ativar AJ-2A, cole o código da compra e reabra a janela do plugin.'].map(text => <li key={text}><Check size={16}/>{text}</li>)}</ul>
-        <p>Versão {aj2a.version}. A ativação por código requer internet uma vez em cada computador. Depois, você pode usar o plugin offline. O instalador está sem assinatura digital.</p>
+        <p>Versão {aj2a.version}. A ativação por código requer internet uma vez em cada computador. Depois, você pode usar o plugin offline. Clique no nome AJ-2A para ver “Licenciado para” com o nome informado na compra. O instalador está sem assinatura digital.</p>
         <a className="text-link" href="/suporte/">Falar com o suporte <ArrowRight size={16}/></a>
       </section>
       <section className="card" id="licenca" aria-labelledby="aj2a-purchase"><h2 id="aj2a-purchase">Seu AJ-2A</h2>

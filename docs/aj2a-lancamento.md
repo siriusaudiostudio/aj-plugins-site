@@ -2,16 +2,16 @@
 
 ## Lançamento de 2 de dezembro de 2026
 
-AJ-2A 0.7.6 para Windows x64 com AVX2. Oferta Black Friday de R$ 9,90 em pagamento único com licença vitalícia para até dois computadores. O desenvolvedor aprovou o som da edição comercial com modelos de válvula independentes e declarou usar JUCE 9 Starter dentro do limite aplicável.
+AJ-2A 0.7.7 para Windows x64 com AVX2. Oferta Black Friday de R$ 9,90 em pagamento único com licença vitalícia para até dois computadores. O desenvolvedor aprovou o som da edição comercial com modelos de válvula independentes e declarou usar JUCE 9 Starter dentro do limite aplicável.
 
-O arquivo aprovado para entrega é `AJ-2A-0.7.6-Windows-x64.exe`, de 2.024.974 bytes. SHA-256 `3fbcf696d64aa98e6443e3716ae2e1dab548ee7371f420929cbcc9d79d4370e9`. A cópia recuperada do R2 foi conferida. O executável de avaliação anterior tem outro nome e outro hash.
+O arquivo aprovado para entrega é `AJ-2A-0.7.7-Windows-x64.exe`, de 2.025.756 bytes. SHA-256 `f791b8446e1ce10227198f905602da21be8dd2e7d39b56962e494e9b24bcb605`. O titular exibido nos créditos vem do nome em UTF-8 contido na licença assinada, com validação do produto e do computador. Licenças da versão 0.7.6 continuam válidas. O executável de avaliação anterior tem outro nome e outro hash.
 
 ## Compra e entrega
 
 - `/api/aj2a` reaproveita as rotinas do Organizer para Checkout Pro, webhook assinado, conferência do valor e da conta recebedora, download privado, reenvio de acesso e bloqueio após reembolso.
 - `server/paid-products.js` fixa preço, identificador, instalador e página do produto. O navegador não determina preço ou arquivo entregue.
 - As tabelas `aj2a_*` são isoladas das tabelas `organizer_*` através de um mapeamento fixo de nomes. Usar o esquema `db/aj2a.sql` no banco vinculado como `ORGANIZER_DB`.
-- O instalador precisa estar no bucket privado vinculado como `ORGANIZER_INSTALLERS`, com nome exato `AJ-2A-0.7.6-Windows-x64.exe`. Conferir os bytes e o hash após o upload.
+- O instalador precisa estar no bucket privado vinculado como `ORGANIZER_INSTALLERS`, com nome exato `AJ-2A-0.7.7-Windows-x64.exe`. Conferir os bytes e o hash após o upload.
 - A credencial e o segredo do Mercado Pago já utilizados pelo serviço são reutilizados. Cada preferência informa `/api/aj2a?webhook` como URL de notificação.
 - O plugin usa o protocolo RSA-SHA256 do Organizer com identificador de produto e cadastro de máquinas próprios. O e-mail entrega um código de ativação e recuperação. O VST3 valida localmente a assinatura, o produto e a identificação do Windows. Cada pedido permite até dois computadores. O pacote de avaliação original não serve para esse fluxo.
 - Configure `AJ2A_SALES_RELEASE=0.7.6-windows` somente no ambiente a habilitar. A preferência usa a configuração do servidor. O formulário é habilitado por padrão na compilação de produção e aceita a opção explícita `VITE_AJ2A_SALES_ENABLED=false` para ocultá-lo.

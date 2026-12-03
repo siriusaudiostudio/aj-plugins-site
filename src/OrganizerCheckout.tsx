@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { OrganizerPrice } from './OrganizerPrice';
 import { WindowsIcon } from './WindowsIcon';
 
-type CheckoutProduct = { name: string; api: string; storageKey: string; installer: string; activation: boolean; price?: string };
+type CheckoutProduct = { name: string; api: string; storageKey: string; installer: string; activation: boolean; price?: string; holderName?: boolean };
 const organizer: CheckoutProduct = {
   name: 'AJ VS Organizer Pro', api: '/api/organizer', storageKey: 'aj-organizer-order',
   installer: 'AJ-Organizer-Pro-Setup-0.2.80-x64.exe', activation: true,
@@ -134,7 +134,8 @@ export function OrganizerCheckout({ product = organizer, offer }: { product?: Ch
       }}>Novo pedido</button>
     </> : <form className="feedback-form" onSubmit={start}>
       <p>Pague com Pix ou cartão no Mercado Pago. Após a aprovação, você pode baixar o instalador nesta página e recebe o acesso por e-mail.</p>
-      <label>Nome<input name="name" required maxLength={100} autoComplete="name"/></label>
+      <label>{product.holderName ? 'Nome do titular da licença' : 'Nome'}<input name="name" required maxLength={100} autoComplete="name" aria-describedby={product.holderName ? 'license-holder-help' : undefined}/></label>
+      {product.holderName && <small id="license-holder-help">Escreva seu nome como deseja vê-lo nos créditos do AJ-2A. O e-mail abaixo receberá seu acesso.</small>}
       <label>E-mail<input name="email" type="email" required maxLength={254} autoComplete="email"/></label>
       <button className="button primary" disabled={busy}>{busy ? 'Aguarde…' : 'Ir para o pagamento'}</button>
     </form>}

@@ -35,7 +35,7 @@ async function fixture() {
 test('AJ-2A checkout isolates payments, delivery and installer access from Organizer', async () => {
   const { db, env } = await fixture();
   db.exec(readFileSync(new URL('../db/aj2a.sql', import.meta.url), 'utf8'));
-  const installer = 'AJ-2A-0.7.6-Windows-x64.exe';
+  const installer = 'AJ-2A-0.7.7-Windows-x64.exe';
   env.ORGANIZER_INSTALLERS = {
     async head(name) { assert.equal(name, installer); return { size: 2013160 }; },
     async get(name) { assert.equal(name, installer); return { body: 'aj2a-installer-fixture' }; },
@@ -65,7 +65,7 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
     const algorithm = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
     const signingPair = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
     env.ORGANIZER_SIGNING_KEY = JSON.stringify(await crypto.subtle.exportKey('jwk', signingPair.privateKey));
-    const created = await aj2aCheckout(context(request('?checkout', 'POST', { name: 'Cliente', email: 'buyer@example.com' })));
+    const created = await aj2aCheckout(context(request('?checkout', 'POST', { name: 'Antônio Marcos', email: 'buyer@example.com' })));
     assert.equal(created.status, 201);
     const { token } = await created.json();
     assert.equal(preference.items[0].unit_price, 9.9);
@@ -111,6 +111,8 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
       assert.equal(fields[1], 'AJ-2A');
       assert.equal(fields[3], 'permanent');
       assert.equal(fields[4], machine);
+      assert.equal(Buffer.from(fields[5], 'base64').toString('utf8'), 'Antônio Marcos');
+      assert.equal(Buffer.from(fields[6], 'base64').toString('utf8'), 'buyer@example.com');
     }
     assert.equal((await activate('3'.repeat(64))).status, 409);
     payment.status = 'refunded';
