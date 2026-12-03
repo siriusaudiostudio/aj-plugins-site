@@ -2,14 +2,15 @@ import { CustomerAccount } from './CustomerAccount';
 import { PurchaseReceipt, receiptPath } from './PurchaseReceipt';
 import { OrganizerCheckout, organizer } from './OrganizerCheckout';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Check, ChevronDown, CircleHelp, Menu, Play, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Check, ChevronDown, CircleHelp, Menu, Play, SlidersHorizontal, X } from 'lucide-react';
 import { WindowsIcon } from './WindowsIcon';
 import { OrganizerPrice } from './OrganizerPrice';
-import { commerce, faq, macOSBeta, organizerPrice, organizerScreenshots, products, release, site } from './config';
+import { commerce, faq, macOSBeta, organizerPrice, organizerScreenshots, products, release, site, upcomingCompressor } from './config';
 import { Feedback, Moderation } from './Feedback';
 import { ScreenshotGallery } from './ScreenshotGallery';
 import { Aj2aCard, Aj2aProduct } from './Aj2aProduct';
-import { aj2a } from './aj2a';
+import { aj2a, aj2aSalesEnabled } from './aj2a';
+import './showcase.css';
 
 const browser = products[0];
 const organizerCaptureVersion = '0.2.80';
@@ -136,34 +137,73 @@ function OrganizerVideo({ number, title, duration }: (typeof organizerVideos)[nu
 function Catalog({ state, home = false }: { state: ReleaseState; home?: boolean }) {
   return <section className={home ? 'catalog section-line' : 'catalog'} id="ferramentas">
     <div className="wrap">
-      {home ? <div className="section-head"><div><span className="eyebrow">CATÁLOGO</span><h2>Ferramentas para o seu workflow</h2></div><a className="text-link" href="/produtos/">Ver todos os produtos <ArrowRight size={17}/></a></div> :
-        <Intro label="CATÁLOGO" title="Produtos" description="Conheça as ferramentas da AJ Plugins para o seu fluxo de trabalho no REAPER." />}
-      <div className="cards">{products.map(product => <article key={product.slug} className="card">
+      {home ? <div className="section-head"><div><span className="eyebrow">CATÁLOGO</span><h2>Plugins e ferramentas</h2></div><a className="text-link" href="/produtos/">Ver catálogo completo <ArrowRight size={17}/></a></div> :
+        <Intro label="CATÁLOGO" title="Plugins e ferramentas" description="Explore o compressor AJ-2A e as ferramentas da AJ Plugins para preparar sessões e organizar sua biblioteca no REAPER." />}
+      <div className="cards store-cards"><Aj2aCard/>{products.map(product => <article key={product.slug} className="card">
         <div className="card-top"><span className="product-icon"><product.icon size={23}/></span><span className={'badge ' + (product === browser ? 'free' : '')}>{product !== browser && organizerCheckout ? 'Disponível' : product.status}</span></div>
-        <h3>{product.name}</h3><p>{product.description}</p>
-        <p className="muted">{product === browser ? 'Windows x64 e macOS Beta' : 'Instalador para Windows 64 bits'}</p>
-        {product === browser ? <><p className="card-highlight">{browser.highlight}</p><ScreenshotGallery variant="cover"/></> :
-          <><ul className="features">{commerce.model.map(item => <li key={item}><Check size={15}/>{item}</li>)}</ul><ScreenshotGallery variant="cover" screenshots={organizerScreenshots} productName={product.name} captureVersion={organizerCaptureVersion}/></>}
+        <h3><a href={productPath(product)}>{product.name}</a></h3>
+        <p className="store-summary">{product === browser ? 'Encontre efeitos e instrumentos pelas miniaturas e organize seus favoritos no REAPER.' : 'Prepare seus VS em lote. A IA reconhece os instrumentos, sugere pistas e estima o BPM quando ele não vem informado.'}</p>
+        {product === browser ? <ScreenshotGallery variant="cover"/> :
+          <ScreenshotGallery variant="cover" screenshots={organizerScreenshots} productName={product.name} captureVersion={organizerCaptureVersion}/>}
+        <p className="muted">{product === browser ? 'Windows x64 e macOS Beta' : 'REAPER · Windows 64 bits'}</p>
         {product.slug === 'organizador-pro' && organizerCheckout && <OrganizerPrice/>}
         <div className="card-actions">{product === browser && <Download state={state}/>}
         {product.slug === 'organizador-pro' && organizerCheckout && <a className="button primary organizer-buy" href={productPath(product) + '#licenca'}>Comprar por {organizerPrice} <ArrowRight size={16}/></a>}
         <a className={product === browser || organizerCheckout ? 'text-link' : 'button secondary'} href={productPath(product)}>{product.action} <ArrowRight size={16}/></a></div>
-      </article>)}<Aj2aCard/></div>
+      </article>)}</div>
+      {!home && <UpcomingCompressor/>}
     </div>
   </section>;
 }
 
+const featured = [
+  { name: aj2a.name, kind: 'Compressor óptico', icon: SlidersHorizontal, title: 'A dinâmica da sua mix, em dois controles.',
+    description: 'Ajuste o Gain e o Peak Reduction, alterne entre Compress e Limit e acompanhe cada movimento no VU.',
+    path: aj2a.path, cta: 'Conhecer o compressor', price: aj2aSalesEnabled ? aj2a.price : '', images: aj2a.screenshots, version: aj2a.captureVersion },
+  { name: browser.name, kind: 'Biblioteca de plugins', icon: browser.icon, title: 'Encontre seu próximo timbre pelo olhar.',
+    description: 'Navegue pelas miniaturas dos seus instrumentos e efeitos. Filtre por fabricante, categoria ou favoritos dentro do REAPER.',
+    path: productPath(browser), cta: 'Conhecer o Browser', price: '', images: browser.screenshots, version: browser.captureVersion },
+  { name: products[1].name, kind: 'Preparação de VS', icon: products[1].icon, title: 'Da pasta de stems à ordem do show.',
+    description: 'Confira as pistas sugeridas pela IA, ouça cada stem e leve várias músicas para a sessão na ordem do repertório.',
+    path: productPath(products[1]), cta: 'Conhecer o Organizer', price: organizerCheckout ? organizerPrice : '', images: organizerScreenshots, version: organizerCaptureVersion },
+];
+
+function UpcomingCompressor() {
+  return <aside className="upcoming-compressor" aria-label="Próximo lançamento da AJ Plugins">
+    <span className="upcoming-status"><i aria-hidden="true"/> Em breve</span>
+    <div><h2>{upcomingCompressor.title}</h2><p>{upcomingCompressor.description}</p></div>
+    <span className="meter-stripes" aria-hidden="true"/>
+  </aside>;
+}
+
+function ProductSpotlight() {
+  const [index, setIndex] = useState(0);
+  const item = featured[index];
+  return <section className="store-spotlight" aria-label="Produtos em destaque"><div className="wrap">
+    <div className="spotlight-body">
+      <div className="spotlight-copy">
+        <span className="spotlight-kicker"><i aria-hidden="true"/>{item.kind}</span>
+        <h1>{item.name}</h1><h2>{item.title}</h2><p>{item.description}</p>
+        <div className="actions"><a className="button primary" href={item.path}>{item.cta} <ArrowRight size={17}/></a>
+          {item.price ? <a className="text-link" href={item.path + '#licenca'}>Comprar por {item.price}</a> :
+            item.name === browser.name && <a className="text-link" href={item.path + '#download'}>Download gratuito</a>}</div>
+      </div>
+      <div className={'spotlight-stage' + (index === 0 ? ' optical-stage' : '')}>
+        <ScreenshotGallery key={item.name} priority variant={index === 1 ? 'compact' : 'cover'} screenshots={item.images} productName={item.name} captureVersion={item.version}/>
+      </div>
+    </div>
+    <div className="spotlight-selector" role="group" aria-label="Escolher produto em destaque">
+      {featured.map((option, position) => <button key={option.name} type="button" aria-pressed={index === position} onClick={() => setIndex(position)}>
+        <option.icon aria-hidden="true" size={22}/><span><small>{option.kind}</small><strong>{option.name}</strong></span>
+      </button>)}
+    </div>
+  </div></section>;
+}
+
 function Home({ state }: { state: ReleaseState }) {
   return <>
-    <section className="wrap hero">
-      <div className="hero-copy"><span className="eyebrow pill"><span/> SCRIPTS E FERRAMENTAS PARA REAPER</span>
-        <h1>Seus plugins. Seu workflow. <em>Sem complicação.</em></h1>
-        <p>Ferramentas inteligentes para organizar seus plugins, acelerar tarefas e transformar sua experiência no REAPER.</p>
-        <div className="actions"><a className="button primary" href="#ferramentas">Explorar ferramentas <ArrowRight size={17}/></a>
-          <a className="button secondary" href={productPath(browser)}>Conhecer o AJ Plugin Browser <ArrowUpRight size={16}/></a></div>
-      </div>
-      <ScreenshotGallery variant="compact"/>
-    </section>
+    <ProductSpotlight/>
+    <div className="wrap upcoming-home"><UpcomingCompressor/></div>
     <Catalog state={state} home/>
     <section className="wrap support-strip"><CircleHelp size={26}/><div><h2>Precisa de ajuda?</h2><p>Consulte orientações de instalação, atualização e solução de problemas.</p></div><a className="text-link" href="/suporte/">Acessar suporte <ArrowRight size={17}/></a></section>
   </>;
@@ -189,7 +229,7 @@ function Product({ product, state }: { product: CatalogProduct; state: ReleaseSt
     </nav>
     <section className="product-intro">
       <div><Intro label={product.category.toUpperCase() + ' · ' + (!isBrowser && organizerCheckout ? 'DISPONÍVEL' : product.status.toUpperCase())} title={product.name} description={product.description}/>
-        {isBrowser && <Download state={state}/>}
+        {isBrowser && <div id="download"><Download state={state}/></div>}
         {isBrowser && state.downloads !== null && <p className="muted">
           {state.downloads.toLocaleString('pt-BR')} {state.downloads === 1 ? 'download' : 'downloads'} do instalador desta versão no GitHub
         </p>}

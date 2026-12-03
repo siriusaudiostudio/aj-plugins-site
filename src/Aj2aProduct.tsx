@@ -12,9 +12,9 @@ function BuyLink() {
 export function Aj2aCard() {
   return <article className="card aj2a-card">
     <div className="card-top"><span className="product-icon"><AudioLines size={23}/></span><span className="badge">VST3 · Windows</span></div>
-    <h3>{aj2a.name}</h3><p>{aj2a.description}</p>
-    <p className="muted">Instalador para Windows 64 bits · Requer AVX2</p>
+    <h3><a href={aj2a.path}>{aj2a.name}</a></h3><p className="store-summary">Compressor óptico com modos Compress e Limit e medidor VU de redução de ganho ou saída.</p>
     <ScreenshotGallery variant="cover" screenshots={aj2a.screenshots} productName={aj2a.name} captureVersion={aj2a.captureVersion}/>
+    <p className="muted">VST3 · Windows 64 bits com AVX2</p>
     <OrganizerPrice price={aj2a.price} offer={aj2a.offer}/>
     <div className="card-actions">
       <a className="button primary organizer-buy" href={aj2a.path + '#licenca'}>{aj2aSalesEnabled ? 'Comprar por ' + aj2a.price : 'Conhecer o AJ-2A'} <ArrowRight size={17}/></a>

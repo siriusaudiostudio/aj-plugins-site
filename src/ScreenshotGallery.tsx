@@ -10,12 +10,14 @@ export function ScreenshotGallery({
   productName = browser.name,
   captureVersion = browser.captureVersion,
   caption,
+  priority = false,
 }: {
   variant?: 'full' | 'compact' | 'cover';
   screenshots?: typeof browser.screenshots;
   productName?: string;
   captureVersion?: string;
   caption?: string;
+  priority?: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -55,7 +57,7 @@ export function ScreenshotGallery({
         setExpanded(true);
       }}>
         <img key={shot.display} className="product-image" src={shot.display} alt={shot.alt} width={shot.width} height={shot.height}
-          loading={variant === 'cover' ? 'lazy' : 'eager'} decoding="async"/>
+          loading={priority || variant !== 'cover' ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"/>
         <span className="preview-caption">
           <span>{caption ?? 'Captura da versão ' + captureVersion}</span>
           <span><Maximize2 size={15}/> Ampliar</span>

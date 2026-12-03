@@ -8,6 +8,11 @@ export const site = {
   contacts: { Instagram: '', YouTube: '', WhatsApp: '', 'E-mail': 'mailto:siriusaudiostudio@gmail.com', 'Relatar um bug': '' },
 };
 
+export const upcomingCompressor = {
+  title: 'Compressor VCA',
+  description: 'O próximo compressor da AJ Plugins será inspirado no Yamaha GC2020C.',
+};
+
 export const release = {
   enabled: true,
   repository: 'siriusaudiostudio/aj-plugin-browser', // proprietário/repositório público
