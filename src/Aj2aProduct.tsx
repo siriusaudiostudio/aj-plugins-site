@@ -64,7 +64,7 @@ export function Aj2aProduct() {
     <div className="info-grid">
       <section className="card" aria-labelledby="aj2a-install"><h2 id="aj2a-install">Instalação e requisitos</h2>
         <ul className="features">{['Windows x64 e processador com AVX2.', 'DAW compatível com VST3, como o REAPER.', 'Feche a DAW e execute o instalador. Ao reabrir a sessão, procure AJ-2A na lista de efeitos VST3.', 'Clique em Ativar AJ-2A, cole o código da compra e reabra a janela do plugin.'].map(text => <li key={text}><Check size={16}/>{text}</li>)}</ul>
-        <p>Versão {aj2a.version}. A ativação por código requer internet uma vez em cada computador. Depois, você pode usar o plugin offline. Clique no nome AJ-2A para ver “Licenciado para” com o nome informado na compra. O instalador está sem assinatura digital.</p>
+        <p>Versão {aj2a.version}. Ative com internet e use sua licença offline. Se você desativar um PC em Minha conta, a próxima abertura com conexão exige nova ativação. O áudio de uma instância já em uso continua até o fim da sessão. Clique no nome AJ-2A para ver “Licenciado para” com o nome informado na compra. O instalador está sem assinatura digital.</p>
         <a className="text-link" href="/suporte/">Falar com o suporte <ArrowRight size={16}/></a>
       </section>
       <section className="card" id="licenca" aria-labelledby="aj2a-purchase"><h2 id="aj2a-purchase">Seu AJ-2A</h2>

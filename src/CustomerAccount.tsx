@@ -127,7 +127,7 @@ export function CustomerAccount({ freeName, freeDownload }: { freeName: string; 
           {license.devices.map(device => <div className="account-device" key={device.id}>
             <div><Monitor size={19}/><strong>PC · {device.reference}</strong>{identified === device.id && <span>Identificado pelo arquivo</span>}</div>
             {confirm !== device.id ? <button className="button secondary" disabled={busy} onClick={() => { setProblem(''); setMessage(''); setConfirm(device.id); }}>Desativar PC</button> : <div className="account-confirm">
-              <p>Liberar a vaga do PC {device.reference}? Uma cópia já ativada nesse computador pode continuar funcionando offline.</p>
+              <p>Liberar a vaga do PC {device.reference}? {license.product === 'aj-2a' ? 'A partir do AJ-2A 0.7.8, a próxima abertura com internet pede nova ativação. O áudio em andamento continua.' : 'Uma cópia já ativada nesse computador pode continuar funcionando offline.'}</p>
               <button className="button secondary" disabled={busy} onClick={() => setConfirm('')}>Cancelar</button>
               <button className="button primary" disabled={busy} onClick={() => act(async () => {
                 await api({ action: 'deactivate', ...order, device: device.id }); setConfirm('');

@@ -6,7 +6,7 @@ export const organizerProduct = {
 
 export const aj2aProduct = {
   id: 'AJ-2A', name: 'AJ-2A', slug: 'aj-2a', api: '/api/aj2a', price: 9.90,
-  installer: 'AJ-2A-0.7.7-Windows-x64.exe', activation: true, deliveryPrefix: 'aj2a',
+  installer: 'AJ-2A-0.7.8-Windows-x64.exe', activation: true, deliveryPrefix: 'aj2a',
   activationInstructions: 'Abra o AJ-2A na sua DAW e clique em Ativar AJ-2A. Cole o código da compra e escolha Ativar com código. Feche e reabra a janela do plugin. A licença é vitalícia e permite ativar até dois computadores.',
 };
 

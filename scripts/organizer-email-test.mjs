@@ -35,7 +35,7 @@ async function fixture() {
 test('AJ-2A checkout isolates payments, delivery and installer access from Organizer', async () => {
   const { db, env } = await fixture();
   db.exec(readFileSync(new URL('../db/aj2a.sql', import.meta.url), 'utf8'));
-  const installer = 'AJ-2A-0.7.7-Windows-x64.exe';
+  const installer = 'AJ-2A-0.7.8-Windows-x64.exe';
   env.ORGANIZER_INSTALLERS = {
     async head(name) { assert.equal(name, installer); return { size: 2013160 }; },
     async get(name) { assert.equal(name, installer); return { body: 'aj2a-installer-fixture' }; },

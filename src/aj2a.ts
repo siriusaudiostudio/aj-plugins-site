@@ -1,11 +1,11 @@
 export const aj2a = {
-  name: 'AJ-2A', version: '0.7.7', captureVersion: '0.7.6', path: '/produtos/aj-2a/', price: 'R$ 9,90',
+  name: 'AJ-2A', version: '0.7.8', captureVersion: '0.7.6', path: '/produtos/aj-2a/', price: 'R$ 9,90',
   offer: { label: 'Black Friday', regularPrice: 'R$ 69,90' },
   description: 'Controle a dinâmica e dê presença ao seu som. Um compressor óptico VST3 com modos Compress e Limit, controles diretos e medição de redução de ganho e saída.',
   requirements: 'Windows 64 bits · CPU com AVX2 · DAW compatível com VST3',
   checkout: {
     name: 'AJ-2A', api: '/api/aj2a', storageKey: 'aj-2a-order',
-    installer: 'AJ-2A-0.7.7-Windows-x64.exe', activation: true, price: 'R$ 9,90',
+    installer: 'AJ-2A-0.7.8-Windows-x64.exe', activation: true, price: 'R$ 9,90',
     holderName: true,
   },
   screenshots: [
