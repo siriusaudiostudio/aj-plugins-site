@@ -1,3 +1,4 @@
+import { PartnerGrants } from './PartnerGrants';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { products } from './config';
@@ -130,7 +131,7 @@ export function Moderation() {
     </form> : <>
       <DownloadStats/>
       <OrganizerMetrics token={token}/>
-      <OrganizerOrders token={token}/>
+      <OrganizerOrders token={token}/><PartnerGrants token={token}/>
       <div className="actions">
         {(Object.keys(labels) as Status[]).map(filter => <button key={filter} className="button secondary" type="button" aria-pressed={status === filter} disabled={busy} onClick={() => void load(token, filter)}>{labels[filter]}</button>)}
         <button className="button secondary" type="button" disabled={busy} onClick={() => { setToken(''); setItems([]); setNext(null); setNotice(''); }}>Sair</button>

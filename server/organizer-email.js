@@ -1,4 +1,4 @@
-import { organizerProduct, paidProduct } from './paid-products.js';
+import { hasEntitlement, organizerProduct, paidProduct } from './paid-products.js';
 
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -15,17 +15,23 @@ async function encryptionKey(env) {
 
 export function deliveryMessage(order, token, origin, product = organizerProduct) {
   const page = origin + '/produtos/' + product.slug + '/';
-  const link = page + '#pedido=' + token;
+  const link = origin + '/meu-pedido/' + product.slug + '/#pedido=' + token;
+  if (order.courtesy) {
+    const instructions = 'Abra o link privado e baixe o instalador para Windows. Abra o AJ-2A na sua DAW, clique em Ativar AJ-2A e depois em Ativar com código. A licença vitalícia permite ativar até dois computadores.';
+    return { subject: 'AJ Plugins — sua cortesia do AJ-2A',
+      textContent: `Olá, ${order.buyer_name}!\n\nVocê recebeu uma licença de parceiro do AJ-2A.\n\n${instructions}\n\nInstalador e licença: ${link}\nCódigo de ativação: ${token}\n\nAJ Plugins`,
+      htmlContent: `<p>Olá, ${escape(order.buyer_name)}!</p><p>Você recebeu uma licença de parceiro do AJ-2A.</p><p>${instructions}</p><p><a href="${escape(link)}">Baixar o AJ-2A e ver a licença</a></p><p>Código de ativação<br><code>${escape(token)}</code></p>` };
+  }
   const activation = product.activationInstructions ?? (product.activation ? 'Após instalar, abra o Organizer no REAPER e use Ativar com código. A licença é vitalícia e vale para até dois computadores. O arquivo de licença é gerado para cada computador durante a ativação.' : 'Feche a DAW e execute o instalador para Windows x64. Depois, abra o AJ-2A na lista de efeitos VST3. Requer processador com AVX2. Guarde seu código de acesso para baixar novamente.');
   const accessLabel = product.activation ? 'Código de ativação' : 'Código de acesso';
   const fallback = 'Se o botão não abrir seu pedido, acesse a página do produto e use Já comprei → Acessar com código.';
-  const text = `Olá, ${order.buyer_name}!\n\nSeu pagamento do ${product.name} foi aprovado.\n\nBaixar ${product.name} ou baixar novamente:\n${link}\n\nNa página privada, selecione Download para Windows.\n\n${accessLabel}:\n${token}\n\n${activation}\n\n${fallback}\n${page}\n\nGuarde este e-mail. O código e o link são privados.\nPedido: ${order.id}\n\nAJ Plugins`;
+  const text = `Olá, ${order.buyer_name}!\n\nSeu pagamento do ${product.name} foi aprovado.\n\nBaixar ${product.name} ou baixar novamente:\n${link}\n\nNa página privada, selecione Baixar instalador para Windows.\n\n${accessLabel}:\n${token}\n\n${activation}\n\n${fallback}\n${page}\n\nGuarde este e-mail. O código e o link são privados.\nPedido: ${order.id}\n\nAJ Plugins`;
   return { subject: product.name + ' — sua licença e download', textContent: text,
     htmlContent: `<!doctype html><html lang="pt-BR"><body><div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.6;padding:24px">
       <h1>Seu ${escape(product.name)} está liberado</h1>
       <p>Olá, ${escape(order.buyer_name)}! Seu pagamento foi aprovado.</p>
       <p><a href="${escape(link)}" style="display:inline-block;background:#e9ba56;color:#17130d;padding:12px 20px;border-radius:8px;font-weight:bold">Baixar ${escape(product.name)}</a></p>
-      <p>O botão abre seu pedido privado. Selecione <strong>Download para Windows</strong>. Guarde este e-mail para baixar novamente.</p>
+      <p>O botão abre seu pedido privado. Selecione <strong>Baixar instalador para Windows</strong>. Guarde este e-mail para baixar novamente.</p>
       <h2>${accessLabel}</h2><p style="overflow-wrap:anywhere;word-break:break-all"><code>${escape(token)}</code></p>
       <p>${escape(activation)}</p><p>${escape(fallback)} <a href="${escape(page)}">Abrir página do produto</a>.</p>
       <p>O código e o link são privados.<br>Pedido: ${escape(order.id)}</p>
@@ -62,7 +68,7 @@ export async function deliverOrder(env, orderId, { resend = false } = {}) {
   if (!env.BREVO_API_KEY || !env.ORGANIZER_EMAIL_FROM) throw new Error('delivery_configuration');
   const origin = new URL(env.ORGANIZER_PUBLIC_ORIGIN);
   if (origin.protocol !== 'https:' || origin.origin !== env.ORGANIZER_PUBLIC_ORIGIN) throw new Error('delivery_configuration');
-  const order = await env.ORGANIZER_DB.prepare('SELECT id, buyer_name, buyer_email FROM organizer_orders WHERE id = ? AND payment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)').bind(orderId).first();
+  const order = await env.ORGANIZER_DB.prepare('SELECT id, buyer_name, buyer_email, payment_id IS NULL AS courtesy FROM organizer_orders WHERE id = ? AND ' + hasEntitlement(env) + ' AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)').bind(orderId).first();
   if (!order) return { state: 'unpaid' };
   const key = await encryptionKey(env);
   const delivery = await getDelivery(env, orderId, key);

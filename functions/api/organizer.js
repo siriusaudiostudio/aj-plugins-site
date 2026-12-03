@@ -1,7 +1,7 @@
 import { downloadInstaller } from '../../server/paid-download.js';
 import { deliverOrder, emailEnabled } from '../../server/organizer-email.js';
 import { recoverOrder, deliveryStatus } from '../../server/organizer-recovery.js';
-import { paidProduct } from '../../server/paid-products.js';
+import { hasEntitlement, paidProduct } from '../../server/paid-products.js';
 
 const encoder = new TextEncoder();
 const headers = { 'Cache-Control': 'no-store' };
@@ -21,7 +21,7 @@ async function createOrder(request, url, env) {
   }
   const id = crypto.randomUUID();
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-  const returnUrl = url.origin + '/produtos/' + product.slug + '/#licenca';
+  const returnUrl = url.origin + '/meu-pedido/' + product.slug + '/?pedido=' + id;
   const file = await env.ORGANIZER_INSTALLERS.head?.(product.installer);
   if (file === null) return json(503, { error: 'Instalador temporariamente indisponível.' });
   const response = await fetch('https://api.mercadopago.com/checkout/preferences', {
@@ -31,6 +31,7 @@ async function createOrder(request, url, env) {
       external_reference: id,
       items: [{ id: product.id, title: product.name + ' — licença vitalícia', quantity: 1, currency_id: 'BRL', unit_price: product.price }],
       payer: { name, email },
+      ...(url.protocol === 'https:' && { auto_return: 'approved' }),
       back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },
       notification_url: url.origin + product.api + '?webhook',
       payment_methods: { installments: 1, excluded_payment_types: ['ticket', 'atm', 'prepaid_card', 'digital_currency', 'consumer_credits'].map(id => ({ id })) },
@@ -49,7 +50,7 @@ async function createOrder(request, url, env) {
   await env.ORGANIZER_DB.prepare(
     'INSERT INTO organizer_orders (id, access_hash, buyer_name, buyer_email) VALUES (?, ?, ?, ?)',
   ).bind(id, await tokenHash(token), name, email).run();
-  return json(201, { checkout: checkout.href, token });
+  return json(201, { checkout: checkout.href, token, orderId: id });
 }
 
 async function approve(request, url, env) {
@@ -87,7 +88,8 @@ async function approve(request, url, env) {
   }
   if (payment.status !== 'approved') return json(200, { accepted: false });
   const { meta } = await env.ORGANIZER_DB.prepare(
-    'UPDATE organizer_orders SET payment_id = ? WHERE id = ? AND (payment_id IS NULL OR payment_id = ?) AND NOT EXISTS (SELECT 1 FROM organizer_orders WHERE payment_id = ? AND id <> ?)',
+    'UPDATE organizer_orders SET payment_id = ? WHERE id = ? AND (payment_id IS NULL OR payment_id = ?) AND NOT EXISTS (SELECT 1 FROM organizer_orders WHERE payment_id = ? AND id <> ?)' +
+      (product.id === 'AJ-2A' ? ' AND NOT EXISTS (SELECT 1 FROM aj2a_partner_grants WHERE order_id = organizer_orders.id)' : ''),
   ).bind(id, payment.external_reference, id, id, payment.external_reference).run();
   if (meta.changes > 0 && emailEnabled(env)) {
     try { await deliverOrder(env, payment.external_reference); }
@@ -121,12 +123,17 @@ export async function onRequest({ request, env, waitUntil }) {
   if (!token) return json(401, { error: 'Acesso inválido.' });
   const hash = await tokenHash(token);
   let order = await env.ORGANIZER_DB.prepare(
-    'SELECT id, buyer_name, buyer_email FROM organizer_orders WHERE access_hash = ? AND payment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)',
+    'SELECT id, buyer_name, buyer_email, payment_id IS NULL AS courtesy FROM organizer_orders WHERE access_hash = ? AND ' + hasEntitlement(env) + ' AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)',
   ).bind(hash).first();
   if (!order && env.ORGANIZER_DELIVERY_KEY) {
     order = await env.ORGANIZER_DB.prepare(
-      'SELECT o.id, o.buyer_name, o.buyer_email FROM organizer_orders o JOIN organizer_delivery d ON d.order_id = o.id WHERE d.access_hash = ? AND o.payment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = o.id)',
+      'SELECT o.id, o.buyer_name, o.buyer_email, o.payment_id IS NULL AS courtesy FROM organizer_orders o JOIN organizer_delivery d ON d.order_id = o.id WHERE d.access_hash = ? AND ' + hasEntitlement(env, 'o') + ' AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = o.id)',
     ).bind(hash).first();
+  }
+  if (request.method === 'GET' && url.searchParams.has('receipt')) {
+    if (order) return json(200, { state: 'approved', orderId: order.id, courtesy: Boolean(order.courtesy) });
+    const pending = await env.ORGANIZER_DB.prepare('SELECT id FROM organizer_orders WHERE access_hash = ? AND payment_id IS NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)').bind(hash).first();
+    if (pending) return json(202, { state: 'pending', orderId: pending.id });
   }
   if (!order) return json(403, { error: 'Pedido sem acesso liberado.' });
   if (request.method === 'GET' && url.searchParams.has('status')) return json(200, { approved: true, orderId: order.id,
@@ -140,7 +147,7 @@ export async function onRequest({ request, env, waitUntil }) {
   const machine = (await request.json().catch(() => null))?.machine;
   if (typeof machine !== 'string' || !/^[a-f0-9]{64}$/.test(machine)) return json(400, { error: 'Computador inválido.' });
   const { meta } = await env.ORGANIZER_DB.prepare(
-    'UPDATE organizer_orders SET machine = COALESCE(machine, ?1), second_machine = CASE WHEN machine IS NOT NULL AND machine <> ?1 THEN COALESCE(second_machine, ?1) ELSE second_machine END WHERE id = ?2 AND payment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id) AND (machine IS NULL OR machine = ?1 OR second_machine IS NULL OR second_machine = ?1)',
+    'UPDATE organizer_orders SET machine = COALESCE(machine, ?1), second_machine = CASE WHEN machine IS NOT NULL AND machine <> ?1 THEN COALESCE(second_machine, ?1) ELSE second_machine END WHERE id = ?2 AND ' + hasEntitlement(env) + ' AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id) AND (machine IS NULL OR machine = ?1 OR second_machine IS NULL OR second_machine = ?1)',
   ).bind(machine, order.id).run();
   if (!meta.changes) return json(409, { error: 'A licença já foi ativada em dois computadores.' });
 

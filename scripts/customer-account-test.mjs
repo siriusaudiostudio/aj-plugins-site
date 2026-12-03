@@ -1,3 +1,6 @@
+import { onRequest as grantPartner } from '../functions/api/aj2a-partners.js';
+import { onRequest as aj2a } from '../functions/api/aj2a.js';
+import { onRequest as checkSeat } from '../functions/api/aj2a-seat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,7 +10,7 @@ import { onRequest as activate } from '../functions/api/organizer.js';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
-  for (const name of ['organizer-orders','organizer-email','organizer-recovery','organizer-metrics','aj2a','customer-account']) {
+  for (const name of ['organizer-orders','organizer-email','organizer-recovery','organizer-metrics','aj2a','aj2a-partners','customer-account']) {
     db.exec(readFileSync(new URL('../db/' + name + '.sql', import.meta.url), 'utf8'));
   }
   const wrap = (sql, args = []) => ({
@@ -109,4 +112,54 @@ test('Library, download and activation code belong to this buyer and approved li
   const last = updated.licenses[0].devices[1].id;
   assert.equal((await request({ ...release, device: last }, cookie)).status, 200);
   assert.equal(db.prepare('SELECT machine FROM organizer_orders WHERE id=?').get('first').machine, 'b'.repeat(64));
+});
+
+test('Partner grant delivers a named two-seat AJ-2A license, synchronizes to account, and creates no sale', async t => {
+  const ctx = fixture(), {env, db} = ctx;
+  const origin = env.ORGANIZER_PUBLIC_ORIGIN;
+  env.FEEDBACK_ADMIN_TOKEN = 'z'.repeat(48);
+  env.AJ2A_SALES_RELEASE = '0.7.6-windows';
+  const keys = await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5', modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:'SHA-256'},true,['sign','verify']);
+  env.ORGANIZER_SIGNING_KEY = JSON.stringify(await crypto.subtle.exportKey('jwk',keys.privateKey));
+  const issue = (name, token = env.FEEDBACK_ADMIN_TOKEN, source = origin) => grantPartner({env,request:new Request(origin+'/api/aj2a-partners',{method:'POST',
+    headers:{Authorization:'Bearer '+token, Origin:source},body:JSON.stringify({name,email:'Partner@example.com'})})});
+  const name = 'Antônio Parceiro';
+  assert.equal((await issue(name,'bad')).status,401);
+  assert.equal((await issue(name,env.FEEDBACK_ADMIN_TOKEN,'https://other.test')).status,403);
+  assert.equal((await issue(' ')).status,400);
+  const messages = [];
+  const mail = t.mock.method(globalThis,'fetch', async (url,init) => {
+    assert.equal(url,'https://api.brevo.com/v3/smtp/email');
+    messages.push(JSON.parse(init.body));
+    return Response.json({messageId:'fixture'});
+  });
+  const {order,created,state} = await (await issue(name)).json();
+  assert.equal(created,true); assert.equal(state,'sent');
+  assert.equal((await (await issue(name)).json()).state,'cooldown');
+  assert.equal((await issue('Outra pessoa')).status,409);
+  assert.equal(messages.length,1); mail.mock.restore();
+  assert.equal(messages[0].to[0].email,'partner@example.com');
+  assert.match(messages[0].textContent,/cortesia|parceiro/i);
+  assert.doesNotMatch(messages[0].textContent,/pagamento.*aprovado/i);
+  const code = messages[0].textContent.match(/Código de ativação: ([0-9a-f]{64})/)[1];
+  const {cookie} = await enter(t,ctx,'partner@example.com');
+  const lib = await (await ctx.request(null,cookie)).json();
+  assert.deepEqual(lib.licenses.map(x=>[x.product,x.courtesy,x.order]),[['aj-2a',true,order]]);
+  assert.match(await (await ctx.request(null,cookie,'?download&product=aj-2a&order='+order)).text(),/AJ-2A/);
+  const activatePC = machine => aj2a({env,request:new Request(origin+'/api/aj2a',{method:'POST',headers:{Authorization:'Bearer '+code},body:JSON.stringify({machine})})});
+  const first = await activatePC('1'.repeat(64)); assert.equal(first.status,200);
+  const license = await first.text();
+  const payload = Buffer.from(license.split('\n')[1],'base64').toString().split('\n');
+  assert.equal(Buffer.from(payload[5],'base64').toString(),name);
+  assert.equal(Buffer.from(payload[6],'base64').toString(),'partner@example.com');
+  const seat = () => checkSeat({env,request:new Request(origin+'/api/aj2a-seat',{method:'POST',headers:{'Content-Type':'application/octet-stream','Content-Length':String(Buffer.byteLength(license))},body:license})});
+  assert.match(await (await seat()).text(),/^AJSEAT1 active/);
+  assert.equal((await activatePC('2'.repeat(64))).status,200);
+  assert.equal((await activatePC('3'.repeat(64))).status,409);
+  const devices = (await (await ctx.request(null,cookie)).json()).licenses[0].devices;
+  assert.equal((await ctx.request({action:'deactivate',product:'aj-2a',order,device:devices[0].id},cookie)).status,200);
+  assert.match(await (await seat()).text(),/^AJSEAT1 released/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM aj2a_metric_events WHERE kind='sale'").get().n,0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM aj2a_orders').get().n,1);
+  assert.equal(db.prepare('SELECT payment_id FROM aj2a_orders').get().payment_id,null);
 });

@@ -3,7 +3,7 @@ import { Download, KeyRound, Mail, Monitor } from 'lucide-react';
 import './account.css';
 
 type Device = { id: string; reference: string };
-type License = { product: string; name: string; order: string; devices: Device[] };
+type License = { courtesy: boolean; product: string; name: string; order: string; devices: Device[] };
 type Library = { email: string; licenses: License[] };
 class AccountError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -92,7 +92,7 @@ export function CustomerAccount({ freeName, freeDownload }: { freeName: string; 
       {token ? <><h2>Confirme sua entrada</h2><p>Use o link recebido por e-mail para abrir sua biblioteca neste navegador.</p>
         <button className="button primary" disabled={busy} onClick={() => act(async () => {
           await api({ action: 'redeem', token }); setToken(''); setAccount(await api<Library>());
-        })}>Entrar na minha conta</button></> : <><h2>Entrar por e-mail</h2><p>Use o e-mail da compra para encontrar suas licenças. Você receberá um link válido por 15 minutos.</p>
+        })}>Entrar na minha conta</button></> : <><h2>Entrar por e-mail</h2><p>Use o e-mail da compra ou da cortesia para encontrar suas licenças. Você receberá um link válido por 15 minutos.</p>
         <form onSubmit={event => { event.preventDefault(); void act(async () => {
           await api({ action: 'login', email }); setMessage('Link enviado para ' + email.trim() + '. Confira a caixa de entrada e o spam.');
         }); }}><label htmlFor="account-email">Seu e-mail</label><input id="account-email" autoComplete="email" type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)}/>
@@ -101,8 +101,8 @@ export function CustomerAccount({ freeName, freeDownload }: { freeName: string; 
       <button className="button secondary account-signout" disabled={busy} onClick={() => act(async () => {
         await api({ action: 'logout' }); clearPrivate(); setEmail(''); setMessage('Você saiu da conta.');
       })}>Sair da conta</button>
-      <h2>Plugins comprados</h2>
-      {!account.licenses.length && <p>Nenhuma compra aprovada para este e-mail.</p>}
+      <h2>Minhas licenças</h2>
+      {!account.licenses.length && <p>Nenhuma licença vinculada a este e-mail.</p>}
       {account.licenses.some(license => license.devices.length > 0) && <details className="account-identify"><summary>Como identificar meu PC?</summary>
         <p>Selecione o arquivo .ajlic usado neste computador. A conferência acontece no seu navegador.</p>
         <label>Arquivo de licença deste PC<input type="file" accept=".ajlic" disabled={busy} onChange={event => {
@@ -113,7 +113,7 @@ export function CustomerAccount({ freeName, freeDownload }: { freeName: string; 
         const key = license.product + '/' + license.order;
         const order = { product: license.product, order: license.order };
         return <article className="card account-license" key={key}>
-          <header><h3>{license.name}</h3><span>Licença vitalícia</span></header>
+          <header><h3>{license.name}</h3><span>{license.courtesy ? 'Cortesia de parceiro · Vitalícia' : 'Licença vitalícia'}</span></header>
           <small>Pedido {license.order}</small>
           <div className="actions"><a className="button primary" href={'/api/account?' + new URLSearchParams({ download: '1', ...order })}><Download size={17}/> Download para Windows</a>
             <button className="button secondary" disabled={busy} onClick={() => act(async () => {

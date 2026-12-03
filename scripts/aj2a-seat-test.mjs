@@ -5,7 +5,7 @@ import { onRequest } from '../functions/api/aj2a-seat.js';
 
 test('AJ-2A startup checks its own signed seat without allocating one', async () => {
   const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE aj2a_orders (id TEXT, payment_id TEXT, machine TEXT, second_machine TEXT); CREATE TABLE aj2a_access_blocks (order_id TEXT)');
+  db.exec('CREATE TABLE aj2a_orders (id TEXT, payment_id TEXT, machine TEXT, second_machine TEXT); CREATE TABLE aj2a_access_blocks (order_id TEXT); CREATE TABLE aj2a_partner_grants (order_id TEXT)');
   const order = crypto.randomUUID(), machine = 'a'.repeat(64);
   db.prepare('INSERT INTO aj2a_orders VALUES (?,?,?,?)').run(order,'paid',null,machine);
   const keys = await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5', modulusLength:2048, publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);

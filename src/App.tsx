@@ -1,5 +1,6 @@
 import { CustomerAccount } from './CustomerAccount';
-import { OrganizerCheckout } from './OrganizerCheckout';
+import { PurchaseReceipt, receiptPath } from './PurchaseReceipt';
+import { OrganizerCheckout, organizer } from './OrganizerCheckout';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Check, ChevronDown, CircleHelp, Menu, Play, X } from 'lucide-react';
 import { WindowsIcon } from './WindowsIcon';
@@ -28,6 +29,7 @@ export const pages = [
   ...products.map(product => ({ path: productPath(product), title: product.name, description: product.description })),
   { path: '/sobre/', title: 'Sobre', description: 'Conheça a AJ Plugins e suas ferramentas para REAPER.' },
   { path: '/suporte/', title: 'Suporte', description: 'Instalação, atualizações, requisitos e ajuda para ferramentas AJ Plugins.' },
+  ...[aj2a.checkout, organizer].map(item => ({ path: receiptPath(item.api), title: 'Seu pedido · ' + item.name, description: 'Download privado e licença do seu produto.' })),
   { path: '/minha-conta/', title: 'Minha conta', description: 'Acesse seus plugins e gerencie os computadores das suas licenças.' },
   { path: '/moderacao/', title: 'Moderação', description: 'Área privada de moderação.' },
   { path: '/404.html', title: 'Página não encontrada', description: 'Encontre os produtos e o suporte da AJ Plugins.' },
@@ -257,7 +259,7 @@ function Product({ product, state }: { product: CatalogProduct; state: ReleaseSt
     {product.slug === 'organizador-pro' && organizerCheckout && <section className="workflow" id="guia-organizer" aria-labelledby="organizer-guide-title">
       <h2 id="organizer-guide-title">Como instalar, ativar e recuperar seu acesso</h2>
       <ol className="steps">
-        <li><strong>1. Instale no Windows</strong><p>Após a aprovação do pagamento, abra o link privado do pedido recebido por e-mail e clique em <strong>Download para Windows</strong>. Feche o REAPER, execute o instalador e siga as instruções na tela.</p></li>
+        <li><strong>1. Instale no Windows</strong><p>Após a aprovação do pagamento, clique em <strong>Baixar instalador para Windows</strong> na página do pedido. O link recebido por e-mail abre a mesma página. Feche o REAPER, execute o instalador e siga as instruções na tela.</p></li>
         <li><strong>2. Ative no REAPER</strong><p>Abra o REAPER e execute o script, que na versão 0.2.80 aparece como <strong>AJ Organizer Pro</strong>. Na tela de ativação, cole o código recebido por e-mail e clique em <strong>Ativar com código</strong>. A licença vitalícia pode ser ativada em até dois computadores.</p></li>
         <li><strong>3. Recupere seu acesso</strong><p>Abra <strong>Já comprei</strong> na <a className="text-link" href="#licenca">seção de licença</a>. Se tiver o código, use <strong>Acessar com código</strong> para baixar novamente. Se precisar do código ou do link, informe o e-mail usado na compra e clique em <strong>Reenviar acesso por e-mail</strong>.</p></li>
       </ol>
@@ -295,7 +297,7 @@ export function App({ path }: { path: string }) {
     <a className="skip" href="#conteudo">Ir para o conteúdo</a><Header path={path}/>
     <main id="conteudo" tabIndex={-1}>
       {path === '/' ? <Home state={state}/> : path === '/produtos/' ? <Catalog state={state}/> :
-        path === aj2a.path ? <Aj2aProduct/> : product ? <Product product={product} state={state}/> : path === '/minha-conta/' ? <CustomerAccount freeName={browser.name} freeDownload={<Download state={state}/>}/> : path === '/moderacao/' ? <Moderation/> : path === '/suporte/' ? <Support/> :
+        path === receiptPath(aj2a.checkout.api) ? <PurchaseReceipt product={aj2a.checkout}/> : path === receiptPath(organizer.api) ? <PurchaseReceipt product={organizer}/> : path === aj2a.path ? <Aj2aProduct/> : product ? <Product product={product} state={state}/> : path === '/minha-conta/' ? <CustomerAccount freeName={browser.name} freeDownload={<Download state={state}/>}/> : path === '/moderacao/' ? <Moderation/> : path === '/suporte/' ? <Support/> :
         path === '/sobre/' ? <section className="wrap interior"><Intro label="AJ PLUGINS" title="Sobre a AJ Plugins" description="Desenvolvemos scripts e ferramentas para quem produz, edita, mixa e masteriza áudio no REAPER."/>
           <div className="card about"><AudioLines size={30}/><h2>Menos tarefas repetitivas no REAPER</h2><p>O AJ Plugin Browser é dedicado à busca e à organização de plugins. O AJ VS Organizer Pro ajuda a organizar faixas e arquivos de áudio na preparação de sessões de VS.</p><a className="text-link" href="/produtos/">Explorar produtos <ArrowRight size={17}/></a></div>
         </section> : <section className="wrap interior"><Intro label="ERRO 404" title="Página não encontrada" description="O endereço solicitado pode ter mudado ou estar incorreto."/><a className="button primary" href="/"><ArrowLeft size={16}/> Voltar ao início</a></section>}

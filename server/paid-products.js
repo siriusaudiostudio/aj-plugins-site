@@ -12,6 +12,14 @@ export const aj2aProduct = {
 
 export const paidProduct = env => env.PAID_PRODUCT ?? organizerProduct;
 
+// Only fixed order-table aliases from application code are passed here.
+export function hasEntitlement(env, table = 'organizer_orders') {
+  const paid = table + '.payment_id IS NOT NULL';
+  return paidProduct(env).id === aj2aProduct.id
+    ? '(' + paid + ' OR EXISTS (SELECT 1 FROM aj2a_partner_grants g WHERE g.order_id = ' + table + '.id))'
+    : paid;
+}
+
 // AJ-2A uses the same order schema in its own tables. The fixed mapping keeps
 // existing Organizer orders, access codes and machine allocations isolated.
 export function aj2aEnvironment(env) {

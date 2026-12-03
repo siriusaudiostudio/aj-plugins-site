@@ -1,3 +1,4 @@
+import { hasEntitlement } from './paid-products.js';
 import { deliverOrder, emailEnabled } from './organizer-email.js';
 
 const hash = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('');
@@ -31,7 +32,7 @@ export async function recoverOrder(request, env, waitUntil) {
       !await limit(db, 'day:' + identity, 3, 86400000) ||
       !await limit(db, 'global', 100, 86400000)) return reply();
   const work = async () => {
-    const orders = await db.prepare('SELECT id FROM organizer_orders WHERE lower(buyer_email) = ? AND payment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id) LIMIT 5').bind(email).all();
+    const orders = await db.prepare('SELECT id FROM organizer_orders WHERE lower(buyer_email) = ? AND ' + hasEntitlement(env) + ' AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id) LIMIT 5').bind(email).all();
     for (const order of orders.results) {
       try { await deliverOrder(env, order.id, { resend: true }); }
       catch { console.error('organizer_recovery_delivery_pending'); } // No tokens or buyer data in logs.

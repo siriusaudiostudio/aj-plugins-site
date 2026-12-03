@@ -69,3 +69,9 @@ Aplique `db/customer-account.sql` ao D1 de pedidos antes de publicar a rota `/mi
 A biblioteca reúne compras aprovadas pelo e-mail informado no checkout. O cliente pode baixar o instalador, consultar o código e liberar vagas de ativação. A liberação afeta o registro do servidor. Uma licença já assinada continua válida offline. O cliente pode identificar um dispositivo com o arquivo .ajlic, lido localmente no navegador.
 
 Execute `node --test scripts/customer-account-test.mjs scripts/organizer-email-test.mjs` para verificar conta, entrega e isolamento dos pedidos com dados fictícios.
+
+## Cortesias e entrega após a compra
+
+Aplique `db/aj2a-partners.sql` no D1 que atende cada ambiente. O formulário **Cortesias do AJ-2A** fica em `/moderacao/` e exige a chave privada. O nome e o e-mail identificam a licença de parceiro. Repetir o cadastro reutiliza a mesma licença. Se o envio ficar pendente, repita a operação com os mesmos dados. A cortesia aparece em Minha conta e utiliza as duas vagas normais de ativação.
+
+O Mercado Pago retorna para `/meu-pedido/aj-2a/` ou `/meu-pedido/organizador-pro/`. O e-mail de compra abre a página do produto adquirido usando o código no fragmento privado. Links de e-mails antigos continuam funcionando. O servidor verifica a credencial e a liberação antes de entregar o instalador. Em outro navegador, use o link do e-mail ou entre em Minha conta.

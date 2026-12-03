@@ -1,3 +1,4 @@
+import { aj2aProduct, hasEntitlement } from '../../server/paid-products.js';
 // Read-only startup check. Only a signed AJ-2A license can query its own seat.
 const headers = { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain' };
 const reply = (status, body = '') => new Response(body, { status, headers });
@@ -20,7 +21,7 @@ export async function onRequest({ request, env }) {
     const { n, e } = JSON.parse(env.ORGANIZER_SIGNING_KEY);
     const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n, e }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
     if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data)) return reply(403);
-    const row = await env.ORGANIZER_DB.prepare('SELECT machine, second_machine, EXISTS(SELECT 1 FROM aj2a_access_blocks WHERE order_id = aj2a_orders.id) AS blocked FROM aj2a_orders WHERE id = ? AND payment_id IS NOT NULL').bind(order).first();
+    const row = await env.ORGANIZER_DB.prepare('SELECT machine, second_machine, EXISTS(SELECT 1 FROM aj2a_access_blocks WHERE order_id = aj2a_orders.id) AS blocked FROM aj2a_orders WHERE id = ? AND ' + hasEntitlement({ PAID_PRODUCT: aj2aProduct }, 'aj2a_orders')).bind(order).first();
     // Personally issued offline licenses may have no sale in this database.
     if (!row) return reply(404);
     const active = !row.blocked && (row.machine === machine || row.second_machine === machine);

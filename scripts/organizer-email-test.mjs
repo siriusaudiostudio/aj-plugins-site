@@ -35,6 +35,7 @@ async function fixture() {
 test('AJ-2A checkout isolates payments, delivery and installer access from Organizer', async () => {
   const { db, env } = await fixture();
   db.exec(readFileSync(new URL('../db/aj2a.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../db/aj2a-partners.sql', import.meta.url), 'utf8'));
   const installer = 'AJ-2A-0.7.8-Windows-x64.exe';
   env.ORGANIZER_INSTALLERS = {
     async head(name) { assert.equal(name, installer); return { size: 2013160 }; },
@@ -71,7 +72,12 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
     assert.equal(preference.items[0].unit_price, 9.9);
     assert.equal(preference.items[0].id, 'AJ-2A');
     assert.equal(preference.notification_url, 'https://example.com/api/aj2a?webhook');
-    assert.equal(preference.back_urls.success, 'https://example.com/produtos/aj-2a/#licenca');
+    assert.equal(preference.back_urls.success, 'https://example.com/meu-pedido/aj-2a/?pedido=' + preference.external_reference);
+    assert.equal(preference.auto_return, 'approved');
+    const receipt = () => aj2aCheckout(context(request('?receipt', 'GET', null, token)));
+    const pending = await receipt();
+    assert.equal(pending.status, 202);
+    assert.deepEqual(await pending.json(), { state:'pending', orderId:preference.external_reference });
     assert.equal((await aj2aCheckout(context(request('', 'GET', null, originalToken)))).status, 403);
     assert.equal((await aj2aCheckout(context(request('', 'GET', null, token)))).status, 403);
     payment = { id: 456, collector_id: 7, live_mode: false, payment_method_id: 'pix', payment_type_id: 'bank_transfer',
@@ -87,8 +93,9 @@ test('AJ-2A checkout isolates payments, delivery and installer access from Organ
     assert.equal((await (await aj2aCheckout(context(webhook()))).json()).accepted, false);
     payment.transaction_amount = 9.9;
     assert.equal((await (await aj2aCheckout(context(webhook()))).json()).accepted, true);
+    assert.deepEqual(await (await receipt()).json(), { state:'approved', orderId:preference.external_reference, courtesy:false });
     assert.equal(emails.length, 1);
-    assert.ok(emails[0].textContent.includes('/produtos/aj-2a/#pedido='));
+    assert.ok(emails[0].textContent.includes('/meu-pedido/aj-2a/#pedido='));
     assert.ok(emails[0].textContent.includes('Código de ativação:'));
     assert.ok(emails[0].textContent.includes('Ativar AJ-2A'));
     const download = await aj2aCheckout(context(request('', 'GET', null, token)));
@@ -243,7 +250,7 @@ test('email template never embeds executable or machine-specific fake license', 
   const message = deliveryMessage({ id: orderId, buyer_name: 'Cliente', buyer_email: 'buyer@example.com' }, originalToken, 'https://example.com');
   assert.ok(message.textContent.includes('até dois computadores'));
   assert.ok(message.textContent.includes('arquivo de licença é gerado para cada computador'));
-  const privateLink = 'https://example.com/produtos/organizador-pro/#pedido=' + originalToken;
+  const privateLink = 'https://example.com/meu-pedido/organizador-pro/#pedido=' + originalToken;
   assert.ok(message.textContent.includes(privateLink));
   assert.ok(message.htmlContent.includes('href="' + privateLink + '"'));
   assert.ok(message.htmlContent.includes('Baixar AJ VS Organizer Pro'));

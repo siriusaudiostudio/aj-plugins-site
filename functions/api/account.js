@@ -1,5 +1,5 @@
 import { downloadInstaller } from '../../server/paid-download.js';
-import { aj2aEnvironment, aj2aProduct, organizerProduct } from '../../server/paid-products.js';
+import { hasEntitlement, aj2aEnvironment, aj2aProduct, organizerProduct } from '../../server/paid-products.js';
 import { emailEnabled, orderAccessCode } from '../../server/organizer-email.js';
 import { limit } from '../../server/organizer-recovery.js';
 
@@ -11,7 +11,7 @@ const randomToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const sessionCookie = (token, seconds) => cookie + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + seconds;
 const reply = (status, data, extra = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', ...extra } });
 const error = (status, message) => reply(status, { error: message });
-const activeOwner = 'lower(trim(buyer_email)) = ? AND payment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)';
+const activeOwner = config => 'lower(trim(buyer_email)) = ? AND ' + hasEntitlement(config) + ' AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)';
 const unavailable = () => error(503, 'Minha conta está temporariamente indisponível. Tente novamente em instantes.');
 
 async function login(request, env, input) {
@@ -92,9 +92,9 @@ async function account(request, env, waitUntil) {
   const products = [[organizerProduct, env], [aj2aProduct, aj2aEnvironment(env)]];
   if (method === 'GET' && !download) {
     const libraries = await Promise.all(products.map(async ([product, config]) => {
-      const rows = await config.ORGANIZER_DB.prepare('SELECT id, machine, second_machine FROM organizer_orders WHERE ' + activeOwner + ' ORDER BY rowid DESC').bind(identity.email).all();
+      const rows = await config.ORGANIZER_DB.prepare('SELECT id, machine, second_machine, payment_id IS NULL AS courtesy FROM organizer_orders WHERE ' + activeOwner(config) + ' ORDER BY rowid DESC').bind(identity.email).all();
       return Promise.all(rows.results.map(async row => ({
-        order: row.id, product: product.slug, name: product.name,
+        courtesy: Boolean(row.courtesy), order: row.id, product: product.slug, name: product.name,
         devices: await Promise.all(machines(row).map(async machine => ({ id: await deviceId(product, row.id, machine), reference: machine.slice(0, 8).toUpperCase() }))),
       })));
     }));
@@ -104,7 +104,7 @@ async function account(request, env, waitUntil) {
   if (!selected || typeof input.order !== 'string') return error(400, 'Produto ou pedido inválido.');
   const [product, config] = selected;
   const orders = config.ORGANIZER_DB;
-  const row = await orders.prepare('SELECT id,machine,second_machine FROM organizer_orders WHERE id = ? AND ' + activeOwner).bind(input.order, identity.email).first();
+  const row = await orders.prepare('SELECT id,machine,second_machine FROM organizer_orders WHERE id = ? AND ' + activeOwner(config)).bind(input.order, identity.email).first();
   if (!row) return error(404, 'Licença indisponível.');
   if (download) return downloadInstaller(config, row.id, waitUntil);
   if (input.action === 'access') {
@@ -114,7 +114,7 @@ async function account(request, env, waitUntil) {
   if (input.action === 'deactivate') {
     for (const machine of machines(row)) {
       if (await deviceId(product, row.id, machine) !== input.device) continue;
-      const changed = await orders.prepare('UPDATE organizer_orders SET machine = CASE WHEN machine = ? THEN NULLIF(second_machine, ?) ELSE machine END, second_machine = NULL WHERE id = ? AND ' + activeOwner + ' AND (machine = ? OR second_machine = ?)')
+      const changed = await orders.prepare('UPDATE organizer_orders SET machine = CASE WHEN machine = ? THEN NULLIF(second_machine, ?) ELSE machine END, second_machine = NULL WHERE id = ? AND ' + activeOwner(config) + ' AND (machine = ? OR second_machine = ?)')
         .bind(machine, machine, row.id, identity.email, machine, machine).run();
       if (changed.meta.changes) return reply(200, { released: true });
     }
