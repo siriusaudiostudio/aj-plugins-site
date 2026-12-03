@@ -1,0 +1,28 @@
+.customer-account{max-width:900px;padding-bottom:5rem}
+.customer-account .intro{margin-bottom:1.5rem}
+.customer-account>h2{margin:2.2rem 0 1rem}
+.account-login,.account-license{display:grid;gap:1rem}
+.account-login{max-width:34rem}
+.account-login>svg,.account-device svg{color:var(--gold)}
+.account-login form,.customer-account label{display:grid;gap:.55rem}
+.account-login .button{justify-self:start;margin-top:.45rem}
+.customer-account input{background:#0b0d10;border:1px solid var(--border);border-radius:6px;color:inherit;padding:.8rem;font:inherit;width:100%}
+.account-license{margin-block:1rem;min-width:0}
+.account-license header,.account-device,.account-device>div,.account-confirm{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.account-license header,.account-device{justify-content:space-between}
+.account-license header span,.account-license h4 span,.account-license small{color:var(--silver);font-size:.85rem;font-weight:400;overflow-wrap:anywhere}
+.account-license h4{margin:0;border-top:1px solid var(--border);padding-top:1.1rem}
+.account-license h4 span{margin-left:.5rem}
+.customer-account .account-confirm{flex:1 1 100%}
+.account-confirm p{width:100%}
+.account-device{padding-block:.4rem}
+.account-status,.account-error{padding:.85rem 1rem;border-left:3px solid var(--gold);background:var(--surface);margin:1rem 0}
+.account-error{border-color:#ec947c}
+.customer-account button:disabled{opacity:.65}
+.customer-account .actions{margin:0}
+@media(max-width:540px){.customer-account .actions{align-items:stretch;flex-direction:column}.account-license{padding:1.1rem}.account-confirm .button{min-height:44px}}
+
+.account-identify{margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:8px}
+.account-identify summary{cursor:pointer}
+.account-identify p{margin:.85rem 0;color:var(--silver)}
+.account-device strong+span{color:var(--gold);font-size:.85rem}

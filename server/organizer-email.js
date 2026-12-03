@@ -32,6 +32,29 @@ export function deliveryMessage(order, token, origin, product = organizerProduct
     </div></body></html>` };
 }
 
+async function getDelivery(env, orderId, key) {
+  let delivery = await env.ORGANIZER_DB.prepare('SELECT * FROM organizer_delivery WHERE order_id = ?').bind(orderId).first();
+  if (!delivery) {
+    const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(orderId) }, key, encoder.encode(token));
+    await env.ORGANIZER_DB.prepare('INSERT OR IGNORE INTO organizer_delivery (order_id, access_hash, token_box) VALUES (?, ?, ?)')
+      .bind(orderId, await hash(token), hex(iv) + ':' + hex(encrypted)).run();
+    delivery = await env.ORGANIZER_DB.prepare('SELECT * FROM organizer_delivery WHERE order_id = ?').bind(orderId).first();
+  }
+  return delivery;
+}
+
+async function decodeDelivery(delivery, orderId, key) {
+  const [iv, ciphertext] = delivery.token_box.split(':');
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(iv), additionalData: encoder.encode(orderId) }, key, bytes(ciphertext)));
+}
+
+export async function orderAccessCode(env, orderId) {
+  const key = await encryptionKey(env);
+  return decodeDelivery(await getDelivery(env, orderId, key), orderId, key);
+}
+
 // A second credential preserves existing activation codes and the same two-machine allocation.
 // Only its hash and AES-GCM encrypted value are stored in D1.
 export async function deliverOrder(env, orderId, { resend = false } = {}) {
@@ -42,15 +65,7 @@ export async function deliverOrder(env, orderId, { resend = false } = {}) {
   const order = await env.ORGANIZER_DB.prepare('SELECT id, buyer_name, buyer_email FROM organizer_orders WHERE id = ? AND payment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM organizer_access_blocks WHERE order_id = organizer_orders.id)').bind(orderId).first();
   if (!order) return { state: 'unpaid' };
   const key = await encryptionKey(env);
-  let delivery = await env.ORGANIZER_DB.prepare('SELECT * FROM organizer_delivery WHERE order_id = ?').bind(orderId).first();
-  if (!delivery) {
-    const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(orderId) }, key, encoder.encode(token));
-    await env.ORGANIZER_DB.prepare('INSERT OR IGNORE INTO organizer_delivery (order_id, access_hash, token_box) VALUES (?, ?, ?)')
-      .bind(orderId, await hash(token), hex(iv) + ':' + hex(encrypted)).run();
-    delivery = await env.ORGANIZER_DB.prepare('SELECT * FROM organizer_delivery WHERE order_id = ?').bind(orderId).first();
-  }
+  const delivery = await getDelivery(env, orderId, key);
   if (delivery.state === 'sent' && !resend) return { state: 'sent' };
   const now = Date.now();
   if (resend && delivery.sent_at && now - Date.parse(delivery.sent_at) < 900000) return { state: 'cooldown' };
@@ -60,8 +75,7 @@ export async function deliverOrder(env, orderId, { resend = false } = {}) {
   if (!claim.meta.changes) throw new Error('delivery_busy');
   let providerId;
   try {
-    const [iv, ciphertext] = delivery.token_box.split(':');
-    const token = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(iv), additionalData: encoder.encode(orderId) }, key, bytes(ciphertext)));
+    const token = await decodeDelivery(delivery, orderId, key);
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'Content-Type': 'application/json', 'api-key': env.BREVO_API_KEY },

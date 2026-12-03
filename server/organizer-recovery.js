@@ -3,7 +3,7 @@ import { deliverOrder, emailEnabled } from './organizer-email.js';
 const hash = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('');
 const reply = () => Response.json({ message: 'Se houver uma compra aprovada para esse e-mail, enviaremos o acesso ao endereço informado na compra. Confira também o spam. Aguarde 15 minutos antes de tentar novamente.' }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
 
-async function limit(db, key, maximum, windowMs) {
+export async function limit(db, key, maximum, windowMs) {
   const now = Date.now();
   const result = await db.prepare(`INSERT INTO organizer_recovery_limits (key, count, expires) VALUES (?, 1, ?)
     ON CONFLICT(key) DO UPDATE SET count = CASE WHEN expires <= ? THEN 1 ELSE count + 1 END,

@@ -61,3 +61,11 @@ Para ativar em produção:
 4. Publique a branch com a função e o formulário. Verifique que a rota pública `GET /api/feedback` responde com `items`, que `GET /api/feedback?admin` sem chave retorna 401 e que um comentário só aparece após aprovação.
 
 Referência: [Bindings e secrets no Cloudflare Pages](https://developers.cloudflare.com/pages/functions/bindings/).
+
+## Minha conta
+
+Aplique `db/customer-account.sql` ao D1 de pedidos antes de publicar a rota `/minha-conta/` em cada ambiente. A função usa o mesmo remetente Brevo e as configurações de entrega de pedidos. O login utiliza um link de uso único válido por 15 minutos e uma sessão de sete dias no navegador.
+
+A biblioteca reúne compras aprovadas pelo e-mail informado no checkout. O cliente pode baixar o instalador, consultar o código e liberar vagas de ativação. A liberação afeta o registro do servidor. Uma licença já assinada continua válida offline. O cliente pode identificar um dispositivo com o arquivo .ajlic, lido localmente no navegador.
+
+Execute `node --test scripts/customer-account-test.mjs scripts/organizer-email-test.mjs` para verificar conta, entrega e isolamento dos pedidos com dados fictícios.

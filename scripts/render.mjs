@@ -4,7 +4,7 @@ import { pages, render, site } from '../.static-build/static.js';
 
 const template = await readFile('dist/index.html', 'utf8');
 const escape = value => value.replace(/[&"<>]/g, char => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[char]);
-const isIndexable = page => page.path !== '/404.html' && page.path !== '/moderacao/';
+const isIndexable = page => page.path !== '/404.html' && page.path !== '/moderacao/' && page.path !== '/minha-conta/';
 
 for (const page of pages) {
   const missing = page.path === '/404.html';

@@ -1,3 +1,4 @@
+import { downloadInstaller } from '../../server/paid-download.js';
 import { deliverOrder, emailEnabled } from '../../server/organizer-email.js';
 import { recoverOrder, deliveryStatus } from '../../server/organizer-recovery.js';
 import { paidProduct } from '../../server/paid-products.js';
@@ -132,17 +133,7 @@ export async function onRequest({ request, env, waitUntil }) {
     emailStatus: await deliveryStatus(env, order.id) });
 
   if (request.method === 'GET') {
-    const file = await env.ORGANIZER_INSTALLERS.get(product.installer);
-    if (!file) return json(503, { error: 'Instalador indisponível.' });
-    const track = Promise.resolve().then(() => env.ORGANIZER_DB.prepare(
-      "INSERT INTO organizer_metric_events VALUES ('download', ?, ?)",
-    ).bind(order.id + ':' + crypto.randomUUID(), new Date().toISOString()).run()).catch(() => {
-      console.error('Não foi possível registrar a entrega do instalador.');
-    });
-    if (waitUntil) waitUntil(track);
-    else await track;
-    return new Response(file.body, { headers: { ...headers, 'Content-Type': 'application/octet-stream',
-      'Content-Disposition': `attachment; filename="${product.installer}"` } });
+    return downloadInstaller(env, order.id, waitUntil);
   }
   if (request.method !== 'POST') return json(405, { error: 'Método inválido.' });
   if (!product.activation) return json(405, { error: 'Este produto utiliza o instalador liberado no pedido.' });
