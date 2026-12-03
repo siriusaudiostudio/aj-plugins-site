@@ -4,6 +4,12 @@ import { WindowsIcon } from './WindowsIcon';
 import type { CheckoutProduct } from './OrganizerCheckout';
 
 export const receiptPath = (api: string) => '/meu-pedido/' + (api === '/api/aj2a' ? 'aj-2a' : 'organizador-pro') + '/';
+export function returnedOrder(query: URLSearchParams, api: string) {
+  const prefix = api === '/api/aj2a' ? 'AJ-2A:' : 'AJ-Organizer-Pro:';
+  const reference = query.get('external_reference') || '';
+  const id = query.get('pedido') || (reference.startsWith(prefix) ? reference.slice(prefix.length) : reference);
+  return /^[a-f0-9-]{36}$/.test(id) ? id : '';
+}
 const codePattern = /^[a-f0-9]{64}$/;
 type State = 'checking' | 'pending' | 'approved' | 'missing' | 'unavailable' | 'offline';
 const emailLabels: Record<string,string> = { delivered:'Entrega confirmada pelo provedor.', accepted:'Envio aceito pela Brevo.', pending:'Envio pendente.', blocked:'O provedor bloqueou o e-mail.', deferred:'O provedor adiou a entrega.' };
@@ -22,8 +28,7 @@ export function PurchaseReceipt({ product }: { product: CheckoutProduct }) {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const query = new URLSearchParams(location.search);
-    const orderId = query.get('pedido') || query.get('external_reference') || '';
-    const validOrder = /^[a-f0-9-]{36}$/.test(orderId) ? orderId : '';
+    const validOrder = returnedOrder(query, product.api);
     setExpected(validOrder);
     const fromLink = /^#pedido=([a-f0-9]{64})$/.exec(location.hash)?.[1];
     let code = fromLink || '';

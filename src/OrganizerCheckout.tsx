@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { OrganizerPrice } from './OrganizerPrice';
-import { receiptPath } from './PurchaseReceipt';
+import { receiptPath, returnedOrder } from './PurchaseReceipt';
 
 export type CheckoutProduct = { name: string; api: string; storageKey: string; installer: string; activation: boolean; price?: string; holderName?: boolean };
 export const organizer: CheckoutProduct = {
@@ -34,8 +34,8 @@ export function OrganizerCheckout({ product = organizer, offer }: { product?: Ch
     }
     const query = new URLSearchParams(location.search);
     if (query.has('payment_id') || query.has('collection_status') || query.has('external_reference')) {
-      const id = query.get('external_reference');
-      location.replace(receipt + (id && /^[0-9a-f-]{36}$/.test(id) ? '?pedido=' + id : '')); return;
+      const id = returnedOrder(query, api);
+      location.replace(receipt + (id ? '?pedido=' + id : '')); return;
     }
     try { setToken(sessionStorage.getItem(storageKey) || ''); } catch { /* Existing orders remain accessible by email. */ }
   }, [api, storageKey]);

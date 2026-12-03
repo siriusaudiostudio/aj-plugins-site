@@ -1,7 +1,7 @@
 import { downloadInstaller } from '../../server/paid-download.js';
 import { deliverOrder, emailEnabled } from '../../server/organizer-email.js';
 import { recoverOrder, deliveryStatus } from '../../server/organizer-recovery.js';
-import { hasEntitlement, paidProduct } from '../../server/paid-products.js';
+import { aj2aEnvironment, aj2aProduct, hasEntitlement, organizerProduct, paidProduct } from '../../server/paid-products.js';
 
 const encoder = new TextEncoder();
 const headers = { 'Cache-Control': 'no-store' };
@@ -9,6 +9,15 @@ const json = (status, body) => Response.json(body, { status, headers });
 const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 const base64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const tokenHash = async token => hex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
+// Existing orders use UUIDv4. UUIDv8 reserves a distinct order namespace for the new seller.
+const storeOrderId = /^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+function storeAccount(env) {
+  try {
+    const account = JSON.parse(env.MP_STORE_ACCOUNT);
+    if (account.collector === '1395902048' && account.token?.startsWith('APP_USR-') && /^[A-Za-z0-9_-]{64}$/.test(account.signature)) return account;
+  } catch { /* A partial production configuration must not route sales to another account. */ }
+  return null;
+}
 
 async function createOrder(request, url, env) {
   const product = paidProduct(env);
@@ -19,21 +28,26 @@ async function createOrder(request, url, env) {
   if (!name || name.length > 100 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json(400, { error: 'Informe nome e e-mail válidos.' });
   }
-  const id = crypto.randomUUID();
+  const publicStore = ['ajplugins.com.br', 'www.ajplugins.com.br', 'ajplugins.pages.dev'].includes(url.hostname);
+  const useStore = env.MP_LIVE_MODE === 'true' && (publicStore || env.MP_STORE_ACCOUNT !== undefined);
+  const account = useStore ? storeAccount(env) : null;
+  if (useStore && !account) return json(503, { error: 'Configuração do vendedor indisponível.' });
+  const uuid = crypto.randomUUID();
+  const id = account ? uuid.slice(0, 14) + '8' + uuid.slice(15) : uuid;
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const returnUrl = url.origin + '/meu-pedido/' + product.slug + '/?pedido=' + id;
   const file = await env.ORGANIZER_INSTALLERS.head?.(product.installer);
   if (file === null) return json(503, { error: 'Instalador temporariamente indisponível.' });
   const response = await fetch('https://api.mercadopago.com/checkout/preferences', {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + env.MP_ACCESS_TOKEN, 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + (account?.token ?? env.MP_ACCESS_TOKEN), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      external_reference: id,
+      external_reference: account ? product.id + ':' + id : id,
       items: [{ id: product.id, title: product.name + ' — licença vitalícia', quantity: 1, currency_id: 'BRL', unit_price: product.price }],
       payer: { name, email },
       ...(url.protocol === 'https:' && { auto_return: 'approved' }),
       back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },
-      notification_url: url.origin + product.api + '?webhook',
+      notification_url: account ? 'https://ajplugins.com.br/api/mercadopago' : url.origin + product.api + '?webhook',
       payment_methods: { installments: 1, excluded_payment_types: ['ticket', 'atm', 'prepaid_card', 'digital_currency', 'consumer_credits'].map(id => ({ id })) },
     }),
   });
@@ -43,6 +57,9 @@ async function createOrder(request, url, env) {
     return json(502, { error: 'Não foi possível abrir o checkout.', providerStatus: response.status, providerCode: code });
   }
   const preference = await response.json();
+  if (account && String(preference.collector_id) !== account.collector) {
+    return json(502, { error: 'O Mercado Pago não confirmou a conta recebedora.' });
+  }
   const checkout = URL.parse(env.MP_LIVE_MODE === 'true' ? preference.init_point : preference.sandbox_init_point);
   if (!checkout || checkout.protocol !== 'https:' || !['www.mercadopago.com.br', 'sandbox.mercadopago.com.br'].includes(checkout.hostname)) {
     return json(502, { error: 'Endereço do checkout inválido.' });
@@ -53,8 +70,7 @@ async function createOrder(request, url, env) {
   return json(201, { checkout: checkout.href, token, orderId: id });
 }
 
-async function approve(request, url, env) {
-  const product = paidProduct(env);
+async function approve(request, url, env, account = null) {
   const id = url.searchParams.get('data.id');
   const requestId = request.headers.get('x-request-id');
   const signature = new URLSearchParams((request.headers.get('x-signature') ?? '').replaceAll(',', '&'));
@@ -63,17 +79,24 @@ async function approve(request, url, env) {
   if (!id || !/^\d+$/.test(id) || !requestId || !/^\d+$/.test(timestamp ?? '') || !/^[a-f0-9]{64}$/.test(digest ?? '')) {
     return json(401, { error: 'Notificação inválida.' });
   }
-  const key = await crypto.subtle.importKey('raw', encoder.encode(env.MP_WEBHOOK_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const key = await crypto.subtle.importKey('raw', encoder.encode(account?.signature ?? env.MP_WEBHOOK_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
   const valid = await crypto.subtle.verify('HMAC', key, Uint8Array.from(digest.match(/../g), byte => parseInt(byte, 16)),
     encoder.encode(`id:${id};request-id:${requestId};ts:${timestamp};`));
   if (!valid) return json(401, { error: 'Notificação inválida.' });
 
   const upstream = await fetch('https://api.mercadopago.com/v1/payments/' + id, {
-    headers: { Authorization: 'Bearer ' + env.MP_ACCESS_TOKEN },
+    headers: { Authorization: 'Bearer ' + (account?.token ?? env.MP_ACCESS_TOKEN) },
   });
   if (!upstream.ok) return json(502, { error: 'Não foi possível consultar o pagamento.' });
   const payment = await upstream.json();
-  if (String(payment.id) !== id || String(payment.collector_id) !== env.MP_COLLECTOR_ID ||
+  if (account) {
+    const [productId, orderId, ...extra] = String(payment.external_reference).split(':');
+    if (extra.length || !storeOrderId.test(orderId) || ![organizerProduct.id, aj2aProduct.id].includes(productId)) return json(200, { accepted: false });
+    if (productId === aj2aProduct.id) env = aj2aEnvironment(env);
+    payment.external_reference = orderId;
+  } else if (storeOrderId.test(payment.external_reference)) return json(200, { accepted: false });
+  const product = paidProduct(env);
+  if (String(payment.id) !== id || String(payment.collector_id) !== (account?.collector ?? env.MP_COLLECTOR_ID) ||
       payment.live_mode !== (env.MP_LIVE_MODE === 'true') ||
       !(payment.payment_method_id === 'pix' || payment.payment_type_id === 'account_money' || (['credit_card', 'debit_card'].includes(payment.payment_type_id) && payment.installments === 1)) || payment.currency_id !== 'BRL' || payment.transaction_amount !== product.price ||
       typeof payment.external_reference !== 'string') {
@@ -96,6 +119,12 @@ async function approve(request, url, env) {
     catch { return json(503, { error: 'Pagamento registrado; entrega de e-mail pendente.' }); }
   }
   return json(200, { accepted: meta.changes > 0 });
+}
+
+export function storeWebhook({ request, env }) {
+  const account = storeAccount(env);
+  if (!account || env.MP_LIVE_MODE !== 'true') return json(503, { error: 'Notificações indisponíveis.' });
+  return approve(request, new URL(request.url), env, account);
 }
 
 export async function onRequest({ request, env, waitUntil }) {

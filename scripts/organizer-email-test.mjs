@@ -7,6 +7,8 @@ import { onRequest } from '../functions/api/organizer.js';
 import { onRequest as manageOrders } from '../functions/api/organizer-orders.js';
 import { deliveryStatus } from '../server/organizer-recovery.js';
 import { onRequest as aj2aCheckout } from '../functions/api/aj2a.js';
+import { onRequestPost as storeWebhook } from '../functions/api/mercadopago.js';
+import { createHmac } from 'node:crypto';
 
 const orderId = '11111111-1111-4111-8111-111111111111';
 const originalToken = 'a'.repeat(64);
@@ -31,6 +33,53 @@ async function fixture() {
   };
   return { db, env };
 }
+
+test('new seller receives both products and cannot settle orders issued by the previous seller', async t => {
+  const { db, env } = await fixture();
+  for (const file of ['aj2a', 'aj2a-partners']) db.exec(readFileSync(new URL('../db/' + file + '.sql', import.meta.url), 'utf8'));
+  const account = { token: 'APP_USR-fixture', signature: 'a'.repeat(64), collector: '1395902048' };
+  Object.assign(env, { MP_STORE_ACCOUNT: JSON.stringify(account), MP_LIVE_MODE: 'true', ORGANIZER_EMAIL_ENABLED: 'false', AJ2A_SALES_RELEASE: '0.7.6-windows' });
+  let preference, payment, preferenceCollector = account.collector;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/checkout/preferences')) {
+      assert.equal(options.headers.Authorization, 'Bearer ' + account.token);
+      preference = JSON.parse(options.body);
+      return Response.json({ collector_id: preferenceCollector, init_point: 'https://www.mercadopago.com.br/checkout' });
+    }
+    assert.ok(url.endsWith('/payments/' + payment.id));
+    assert.equal(options.headers.Authorization, 'Bearer ' + (payment.collector_id === '7' ? env.MP_ACCESS_TOKEN : account.token));
+    return Response.json(payment);
+  });
+  const create = handler => handler({ env, request: new Request('https://example.com/?checkout', { method:'POST', headers:{ Origin:'https://example.com' }, body:JSON.stringify({ name:'Cliente', email:'buyer@example.com' }) }) });
+  const notify = async (handler, secret) => {
+    const digest = createHmac('sha256', secret).update('id:' + payment.id + ';request-id:test;ts:123;').digest('hex');
+    return handler({ env, request:new Request('https://example.com/?webhook&data.id=' + payment.id, { method:'POST', headers:{ 'x-request-id':'test', 'x-signature':'ts=123,v1=' + digest } }) });
+  };
+  for (const [handler, product, price, table] of [[aj2aCheckout, 'AJ-2A', 9.9, 'aj2a_orders'], [onRequest, 'AJ-Organizer-Pro', 19.9, 'organizer_orders']]) {
+    const created = await create(handler);
+    assert.equal(created.status, 201);
+    const { orderId: newId } = await created.json();
+    assert.equal(preference.external_reference, product + ':' + newId);
+    assert.equal(preference.notification_url, 'https://ajplugins.com.br/api/mercadopago');
+    assert.equal(preference.items[0].unit_price, price);
+    payment = { id:456, collector_id:account.collector, live_mode:true, payment_method_id:'pix', transaction_amount:price, currency_id:'BRL', status:'approved', external_reference:product + ':' + orderId };
+    assert.equal((await (await notify(storeWebhook, account.signature)).json()).accepted, false);
+    assert.equal((await notify(storeWebhook, env.MP_WEBHOOK_SECRET)).status, 401);
+    payment.external_reference = preference.external_reference;
+    assert.equal((await (await notify(storeWebhook, account.signature)).json()).accepted, true);
+    assert.equal(db.prepare('SELECT payment_id FROM ' + table + ' WHERE id = ?').get(newId).payment_id, '456');
+    payment.collector_id = '7'; payment.external_reference = newId;
+    assert.equal((await (await notify(handler, env.MP_WEBHOOK_SECRET)).json()).accepted, false);
+  }
+  payment.external_reference = orderId; payment.status = 'refunded';
+  payment.id = 123;
+  assert.equal((await (await notify(onRequest, env.MP_WEBHOOK_SECRET)).json()).accepted, true);
+  assert.equal(db.prepare('SELECT reason FROM organizer_access_blocks WHERE order_id = ?').get(orderId).reason, 'refunded');
+  preferenceCollector = '7';
+  assert.equal((await create(onRequest)).status, 502);
+  env.MP_STORE_ACCOUNT = '{}';
+  assert.equal((await create(aj2aCheckout)).status, 503);
+});
 
 test('AJ-2A checkout isolates payments, delivery and installer access from Organizer', async () => {
   const { db, env } = await fixture();
